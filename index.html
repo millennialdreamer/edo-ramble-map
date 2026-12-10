@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EDO RAMBLE · 東京23区 分级地图</title>
+<!-- 开源地图引擎 MapLibre + OpenFreeMap 公共底图：免费、不用密钥、不限次数 -->
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<style>
+  html,body,#map{margin:0;height:100%;font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif}
+  #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:10px 12px;font-size:13px;max-width:240px}
+  #panel h1{font-size:14px;margin:0 0 6px}
+  #panel label{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
+  #panel select{font-size:13px;margin-bottom:6px}
+  .dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%;border:1.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+  #hint{color:#888;font-size:12px;margin-top:4px}
+  #level{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(24,27,24,.82);color:#fff;border-radius:14px;padding:4px 12px;font-size:12px;pointer-events:none;white-space:nowrap}
+  .pop{font-size:13px;line-height:1.5;max-width:260px}
+  .pop b{font-size:15px}
+  .pop .meta{color:#666}
+  .pop .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0}
+  .pop a{display:inline-block;margin:4px 8px 0 0;color:#1a73e8;text-decoration:none}
+  .maplibregl-popup-content{border-radius:10px;padding:10px 26px 10px 12px}
+  @media (max-width:600px){
+    #panel{top:auto;bottom:calc(56px + env(safe-area-inset-bottom));left:8px;right:8px;max-width:none}
+    #level{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
+    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <h1>EDO RAMBLE · 東京23区</h1>
+  <select id="lang"><option value="0">中文</option><option value="1">日本語</option><option value="2">English</option></select>
+  <div id="layers"></div>
+  <div id="hint"></div>
+</div>
+<div id="level"></div>
+<script>
+const GUIDE = 'https://edo-ramble-tokyo-guides.cris-john.chatgpt.site/';
+// 缩放分级：全市看一级，区级（13）加二级，町级（15）加三级；低一级的始终保留
+const TIER_MIN_ZOOM = {1:0, 2:13, 3:15};
+const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社/新增精选：勾选后放大到这一级才出现，不勾选永远不显示
+const CAT_COLOR = {art:'#8e24aa',history:'#827717',culture:'#ef6c00',nature:'#0288d1',shop:'#f9a825'};
+const GROUPS = {temple:{color:'#757575',t:['寺院','寺院','Temples']},shrine:{color:'#c62828',t:['神社','神社','Shrines']},extra:{color:'#00897b',t:['新增精选（博物馆/庭园/名桥/喫茶）','追加スポット（博物館・庭園・橋・喫茶）','More spots (museums, gardens, bridges, cafés)']}};
+const UI = {
+  hint:['勾选后放大到街区可见','チェック後、街区まで拡大すると表示','Checked layers appear at street level'],
+  level:[['全市 · 一级景点','区 · 一级＋二级','町 · 全部等级'],['全市・一級','区・一級＋二級','町・全等級'],['City · top spots','Ward · top + notable','Street · all']],
+  web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],guide:['实拍导览','実写ガイド','Photo guide'],
+};
+const RADIUS = {1:7, 2:5, 3:3.6};
+const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
+const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let lang = 0, on = {temple:false,shrine:false,extra:false}, baseLabels = [];
+
+const map = new maplibregl.Map({
+  container:'map', style:'https://tiles.openfreemap.org/styles/liberty',
+  center:[139.752,35.6895], zoom:10.6, minZoom:9, maxZoom:19, attributionControl:{compact:true},
+});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
+map.addControl(new maplibregl.GeolocateControl({trackUserLocation:true}), 'bottom-right');
+map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
+
+function setLabelLanguage(){
+  // 底图地名跟着切换：中文用 name:zh，英文用 name:en，日文用当地名
+  const field = ['name:zh', null, 'name:en'][lang];
+  for (const id of baseLabels) map.setLayoutProperty(id, 'text-field',
+    field ? ['coalesce', ['get', field], ['get', 'name']] : ['get', 'name']);
+}
+function drawPanel(){
+  document.getElementById('layers').innerHTML = Object.entries(GROUPS).map(([g,v]) =>
+    `<label><input type="checkbox" data-g="${g}" ${on[g]?'checked':''}><span class="dot" style="background:${v.color}"></span>${v.t[lang]}</label>`).join('');
+  document.getElementById('hint').textContent = UI.hint[lang];
+  document.querySelectorAll('#layers input').forEach(el => el.onchange = () => {
+    on[el.dataset.g] = el.checked;   // 点位还没加载完就勾选也不报错：加载完会按这里记下的状态显示
+    if (map.getLayer('pt-' + el.dataset.g)) map.setLayoutProperty('pt-' + el.dataset.g, 'visibility', el.checked ? 'visible' : 'none');
+  });
+}
+function showLevel(){ document.getElementById('level').textContent = UI.level[lang][LEVEL(map.getZoom()) - 1]; }
+function popupHtml(p){
+  const n = JSON.parse(p.n), dest = encodeURIComponent(p.dest);
+  const dir = m => `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${m}`;
+  const L = ['zh','ja','en'][lang];
+  return `<div class="pop"><b>${esc(n[lang])}</b><div class="meta">${esc(lang===2?n[1]:n[2])}</div>
+    <div class="meta">${esc(p.w)} · ${esc(p.a)}</div>
+    ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
+    ${p.web?`<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>`:''}
+    <a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a>
+    <a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a>
+    ${p.guide?`<a href="${GUIDE}?lang=${L}#place=${encodeURIComponent(p.guide)}" target="_blank" rel="noopener">${UI.guide[lang]} ↗</a>`:''}</div>`;
+}
+
+map.on('load', async () => {
+  baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field']).map(l => l.id);
+  const pts = await (await fetch('points.json')).json();
+  const by = {};
+  for (const p of pts) (by[p.g === 'main' ? 'main' + p.t : p.g] ||= []).push(p);
+  // 画的顺序：勾选层在最下，三级、二级、一级依次往上，一级永远在最上面
+  for (const name of ['temple','shrine','extra','main3','main2','main1']) {
+    map.addSource(name, {type:'geojson', data:{type:'FeatureCollection', features:(by[name]||[]).map(p => ({type:'Feature',
+      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{...p, n:JSON.stringify(p.n)}}))}});
+    const main = name.startsWith('main'), t = main ? +name.slice(4) : 3, r = RADIUS[t];
+    map.addLayer({id:'pt-' + name, type:'circle', source:name,
+      minzoom: main ? TIER_MIN_ZOOM[t] : TOGGLE_MIN_ZOOM,
+      layout:{visibility: main || on[name] ? 'visible' : 'none'},
+      paint:{
+        'circle-color': main ? ['match', ['get','c'], ...Object.entries(CAT_COLOR).flat(), '#ef6c00'] : GROUPS[name].color,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, r, 16, r * 1.7],
+        'circle-stroke-color':'#fff', 'circle-stroke-width': main && t === 1 ? 2 : 1.4,
+      }});
+    map.on('click', 'pt-' + name, e => {
+      const f = e.features[0];
+      new maplibregl.Popup({offset:8, maxWidth:'290px'}).setLngLat(f.geometry.coordinates).setHTML(popupHtml(f.properties)).addTo(map);
+    });
+    map.on('mouseenter', 'pt-' + name, () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', 'pt-' + name, () => map.getCanvas().style.cursor = '');
+  }
+  setLabelLanguage(); showLevel();
+});
+map.on('zoom', showLevel);
+document.getElementById('lang').onchange = e => {
+  lang = +e.target.value; document.documentElement.lang = ['zh-Hans','ja','en'][lang];
+  drawPanel(); showLevel(); if (map.isStyleLoaded()) setLabelLanguage();
+  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+};
+drawPanel();
+</script>
+</body>
+</html>
