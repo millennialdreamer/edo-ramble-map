@@ -49,11 +49,11 @@ const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社/新增精选：勾选后放大到
 // 淡色：fill 填在圆心/图形里，edge 是同色系稍深的描边，保证浅色在底图上也看得清
 const STYLE = {
   art:{fill:'#FFE58F',edge:'#D4A82A'}, culture:{fill:'#AACCF2',edge:'#5B8DC6'}, nature:{fill:'#BCE3B5',edge:'#5FA35A'},
-  history:{fill:'#DCCAF0',edge:'#9277B8'}, shop:{fill:'#F9CCB0',edge:'#D68B5E'},
   temple:{fill:'#D6D6D6',edge:'#8A8A8A'}, shrine:{fill:'#F6B0B0',edge:'#C65C5C'},
 };
-const CATS = ['art','culture','nature','history','shop'];
-const CAT_NAME = {art:['艺术','アート','Art'],culture:['人文','人文','Culture'],nature:['自然','自然','Nature'],history:['历史','歴史','History'],shop:['商业','商業','Shops']};
+const CATS = ['art','culture','nature'];
+const CAT_MERGE = {history:'culture', shop:'culture'};   // 历史、商业并入人文，只分三类
+const CAT_NAME = {art:['艺术','アート','Art'],culture:['人文','人文','Culture'],nature:['自然','自然','Nature']};
 const GROUPS = {temple:{shape:'square',t:['寺院','寺院','Temples']},shrine:{shape:'triangle',t:['神社','神社','Shrines']}};
 const PR = 2;   // 图标按两倍像素画，手机上不发虚
 // 一级＝一个实心圆（最大），二级＝两个同心圆，三级＝三个同心圆；圆心填类别颜色
@@ -139,6 +139,7 @@ map.on('load', async () => {
   const pts = await (await fetch('points.json')).json();
   // 新增精选（博物馆/庭园/名桥/喫茶）按自己的类别并进三级，不再单独成层
   const by = {};
+  for (const p of pts) { p.c = CAT_MERGE[p.c] || p.c; }
   for (const p of pts) (by[p.g === 'main' || p.g === 'extra' ? 'main' + p.t : p.g] ||= []).push(p);
   const addIcon = (id, cv) => map.addImage(id, cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), {pixelRatio:PR});
   for (const t of [1,2,3]) for (const c of CATS) addIcon(`c${t}-${c}`, drawIcon('circle', t, STYLE[c]));
