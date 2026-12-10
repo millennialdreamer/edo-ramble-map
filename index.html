@@ -23,7 +23,18 @@
   .pop .meta{color:#666}
   .pop .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0}
   .pop a{display:inline-block;margin:4px 8px 0 0;color:#1a73e8;text-decoration:none}
-  .maplibregl-popup-content{border-radius:10px;padding:10px 26px 10px 12px}
+  .mini .maplibregl-popup-content{border-radius:12px;padding:0;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.22)}
+  .mini .maplibregl-popup-close-button{z-index:2;width:26px;height:26px;margin:6px;border-radius:50%;background:rgba(255,255,255,.9);font-size:17px;line-height:24px}
+  .card{width:250px;font-size:13px;line-height:1.5}
+  .card.has-guide{cursor:pointer}
+  .card .thumb{height:128px;overflow:hidden}
+  .card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .card .body{padding:9px 12px 10px}
+  .card b{font-size:15px}
+  .card .meta{color:#666}
+  .card .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0}
+  .card .go{margin-top:5px;color:#8b3327;font-weight:600}
+  .card .links a{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none}
   @media (max-width:600px){
     #panel{top:auto;bottom:calc(56px + env(safe-area-inset-bottom));left:8px;right:8px;max-width:none}
     #level{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
@@ -84,6 +95,7 @@ const UI = {
   hint:['寺院、神社勾选后放大到街区可见','寺院・神社はチェック後、街区まで拡大すると表示','Temples & shrines: tick, then zoom to street level'],
   tier:[['一级','二级','三级'],['一級','二級','三級'],['Top','Notable','More']],
   level:[['全市 · 一级景点','区 · 一级＋二级','町 · 全部等级'],['全市・一級','区・一級＋二級','町・全等級'],['City · top spots','Ward · top + notable','Street · all']],
+  go:['轻点卡片 · 看实拍导览 →','カードをタップ · 実写ガイドへ →','Tap the card for the photo guide →'],
   web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],guide:['实拍导览','実写ガイド','Photo guide'],
 };
 const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
@@ -121,19 +133,36 @@ function drawPanel(){
   });
 }
 function showLevel(){ document.getElementById('level').textContent = UI.level[lang][LEVEL(map.getZoom()) - 1]; }
-function popupHtml(p){
+const guideUrl = p => p.guide ? `${GUIDE}?lang=${['zh','ja','en'][lang]}#place=${encodeURIComponent(p.guide)}` : '';
+// 迷你卡片：有导览的点带首图小图，点卡片（或再点一次同一个图标）进导览首页
+function cardHtml(p){
   const n = JSON.parse(p.n), dest = encodeURIComponent(p.dest);
   const dir = m => `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${m}`;
-  const L = ['zh','ja','en'][lang];
-  return `<div class="pop"><b>${esc(n[lang])}</b><div class="meta">${esc(lang===2?n[1]:n[2])}</div>
-    <div class="meta">${esc(p.w)} · ${esc(p.a)}</div>
+  const st = STYLE[p.g === 'temple' || p.g === 'shrine' ? p.g : p.c] || STYLE.culture;
+  const tierName = p.g === 'temple' || p.g === 'shrine' ? GROUPS[p.g].t[lang] : UI.tier[lang][p.t - 1];
+  const thumb = p.img ? `<div class="thumb" style="background:${st.fill}"><img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></div>`
+                      : (p.guide ? `<div class="thumb" style="background:${st.fill}"></div>` : '');
+  return `<div class="card${p.guide ? ' has-guide' : ''}" data-href="${esc(guideUrl(p))}">${thumb}
+    <div class="body"><b>${esc(n[lang])}</b><div class="meta">${esc(lang===2?n[1]:n[2])}</div>
+    <div class="meta">${esc(p.w)} · ${esc(tierName)}${p.g==='main'||p.g==='extra' ? ' · ' + CAT_NAME[p.c][lang] : ''}</div>
     ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
-    ${p.web?`<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>`:''}
-    <a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a>
-    <a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a>
-    ${p.guide?`<a href="${GUIDE}?lang=${L}#place=${encodeURIComponent(p.guide)}" target="_blank" rel="noopener">${UI.guide[lang]} ↗</a>`:''}</div>`;
+    ${p.guide?`<div class="go">${UI.go[lang]}</div>`:''}
+    <div class="links">${p.web?`<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>`:''}<a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a><a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a></div></div></div>`;
 }
-
+let cardPopup = null, cardKey = '';
+function openGuide(href){ if (href) window.open(href, '_blank', 'noopener'); }
+function showCard(f){
+  const p = f.properties, key = p.n + p.p;
+  if (cardPopup && cardPopup.isOpen() && cardKey === key) { openGuide(guideUrl(p)); return; }   // 再点一次同一个图标：进导览
+  cardPopup?.remove();
+  cardKey = key;
+  cardPopup = new maplibregl.Popup({offset:14, maxWidth:'260px', className:'mini'}).setLngLat(f.geometry.coordinates).setHTML(cardHtml(p)).addTo(map);
+  const card = cardPopup.getElement().querySelector('.card');
+  card.addEventListener('click', e => { if (!e.target.closest('a')) openGuide(card.dataset.href); });
+}
+// 名字：一级从全市视野就显示，二级放大到区，三级放大到町；挤不下的自动不显示，一级优先
+const LABEL_ZOOM = {1:11, 2:14, 3:16, toggle:16.5};
+const labelField = z => ['step', ['zoom'], '', z, ['get', 'n' + lang]];
 map.on('load', async () => {
   baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field']).map(l => l.id);
   const pts = await (await fetch('points.json')).json();
@@ -147,18 +176,19 @@ map.on('load', async () => {
   // 画的顺序：寺社在最下，三级、二级、一级依次往上，一级永远在最上面
   for (const name of ['temple','shrine','main3','main2','main1']) {
     map.addSource(name, {type:'geojson', data:{type:'FeatureCollection', features:(by[name]||[]).map(p => ({type:'Feature',
-      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{...p, n:JSON.stringify(p.n)}}))}});
+      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{...p, n:JSON.stringify(p.n), n0:p.n[0], n1:p.n[1], n2:p.n[2]}}))}});
     const main = name.startsWith('main'), t = main ? +name.slice(4) : 3;
     map.addLayer({id:'pt-' + name, type:'symbol', source:name,
       minzoom: main ? TIER_MIN_ZOOM[t] : TOGGLE_MIN_ZOOM,
       layout:{visibility: main || on[name] ? 'visible' : 'none',
         'icon-image': main ? ['concat', 'c' + t + '-', ['match', ['get','c'], CATS, ['get','c'], 'culture']] : 'g-' + name,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.62, 12, 0.8, 15, 1, 18, 1.25],   // 缩得越小图标越小，免得都心挤成一团
-        'icon-allow-overlap': true, 'icon-ignore-placement': true}});
-    map.on('click', 'pt-' + name, e => {
-      const f = e.features[0];
-      new maplibregl.Popup({offset:10, maxWidth:'290px'}).setLngLat(f.geometry.coordinates).setHTML(popupHtml(f.properties)).addTo(map);
-    });
+        'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        'text-field': labelField(main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle), 'text-font':['Noto Sans Regular'],
+        'text-size': main && t === 1 ? 13 : 12, 'text-max-width': 9, 'text-optional': true,
+        'text-variable-anchor':['top','bottom','right','left'], 'text-radial-offset': main && t === 1 ? 1.15 : 1},
+      paint:{'text-color':'#3a3a3a', 'text-halo-color':'rgba(255,255,255,.95)', 'text-halo-width':1.6}});
+    map.on('click', 'pt-' + name, e => showCard(e.features[0]));
     map.on('mouseenter', 'pt-' + name, () => map.getCanvas().style.cursor = 'pointer');
     map.on('mouseleave', 'pt-' + name, () => map.getCanvas().style.cursor = '');
   }
@@ -168,6 +198,8 @@ map.on('zoom', showLevel);
 document.getElementById('lang').onchange = e => {
   lang = +e.target.value; document.documentElement.lang = ['zh-Hans','ja','en'][lang];
   drawPanel(); showLevel(); if (map.isStyleLoaded()) setLabelLanguage();
+  for (const [name, z] of [['main1',LABEL_ZOOM[1]],['main2',LABEL_ZOOM[2]],['main3',LABEL_ZOOM[3]],['temple',LABEL_ZOOM.toggle],['shrine',LABEL_ZOOM.toggle]])
+    if (map.getLayer('pt-' + name)) map.setLayoutProperty('pt-' + name, 'text-field', labelField(z));
   document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
 };
 drawPanel();
