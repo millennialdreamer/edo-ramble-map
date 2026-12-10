@@ -57,7 +57,10 @@ let lang = 0, on = {temple:false,shrine:false,extra:false}, baseLabels = [];
 
 const map = new maplibregl.Map({
   container:'map', style:'https://tiles.openfreemap.org/styles/liberty',
-  center:[139.752,35.6895], zoom:10.6, minZoom:9, maxZoom:19, attributionControl:{compact:true},
+  // 初始视野按屏幕大小框住九成一级景点所在的都心范围（周边几个一级点缩小一点就看到）（电脑左边让出图层面板，手机下边让出面板）
+  bounds:[[139.672,35.636],[139.868,35.754]],
+  fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:270,right:50} : {top:50,bottom:170,left:10,right:10}},
+  minZoom:9, maxZoom:19, attributionControl:{compact:true},
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
 map.addControl(new maplibregl.GeolocateControl({trackUserLocation:true}), 'bottom-right');
@@ -107,8 +110,8 @@ map.on('load', async () => {
       layout:{visibility: main || on[name] ? 'visible' : 'none'},
       paint:{
         'circle-color': main ? ['match', ['get','c'], ...Object.entries(CAT_COLOR).flat(), '#ef6c00'] : GROUPS[name].color,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, r, 16, r * 1.7],
-        'circle-stroke-color':'#fff', 'circle-stroke-width': main && t === 1 ? 2 : 1.4,
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, r * 0.65, 12, r, 16, r * 1.7],   // 缩得越小点越小，免得都心挤成一团
+        'circle-stroke-color':'#fff', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 12, main && t === 1 ? 2 : 1.4],
       }});
     map.on('click', 'pt-' + name, e => {
       const f = e.features[0];
