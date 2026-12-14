@@ -3,26 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>EDO RAMBLE · 東京23区 分级地图</title>
+<title>EDO RAMBLE · 東京23区 分级地图 / Tokyo 23 Wards Map</title>
+<meta name="description" content="东京23区 3400 处美术馆、史迹、庭园、寺社的分级地图，附实拍导览和步行路线。東京23区の美術館・史跡・庭園・寺社 3400 か所の地図と写真ガイド。A tiered map of 3,400 museums, historic sites, gardens, temples and shrines in Tokyo's 23 wards, with photo guides and walking routes.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EDO RAMBLE · 東京23区 Map">
+<meta property="og:description" content="Museums, Edo-era sites, gardens, temples and shrines across Tokyo's 23 wards — with photo guides and walking routes. 中文 / 日本語 / English">
+<meta property="og:url" content="https://millennialdreamer.github.io/edo-ramble-map/">
+<meta property="og:image" content="https://millennialdreamer.github.io/edo-ramble-map/thumbs/senso.webp">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#181b18">
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <!-- 开源地图引擎 MapLibre + OpenFreeMap 公共底图：免费、不用密钥、不限次数 -->
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <style>
   html,body,#map{margin:0;height:100%;font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif}
-  #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:10px 12px;font-size:13px;max-width:240px}
-  #panel h1{font-size:14px;margin:0 0 6px}
-  #panel label{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
-  #panel select{font-size:13px;margin-bottom:6px}
+  #loading{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:#f2efe9;color:#666;font-size:14px}
+  #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:13px;width:272px;display:flex;flex-direction:column;max-height:calc(100% - 24px)}
+  #bar{display:flex;align-items:center;gap:6px;padding:8px 10px 4px}
+  #bar h1{font-size:14px;margin:0;flex:1;white-space:nowrap}
+  #bar select{font-size:12px}
+  #fold{border:0;background:#f1f1f1;border-radius:6px;width:28px;height:24px;font-size:13px;cursor:pointer}
+  #search{position:relative;padding:4px 10px}
+  #q{width:100%;box-sizing:border-box;font-size:14px;padding:6px 8px;border:1px solid #ccc;border-radius:7px}
+  #hits{list-style:none;margin:4px 0 0;padding:0;max-height:260px;overflow:auto}
+  #hits li,.list li{padding:6px 4px;border-bottom:1px solid #f0f0f0;cursor:pointer;line-height:1.35}
+  #hits li:hover,.list li:hover{background:#f7f5ef}
+  #hits small,.list small{color:#888;display:block}
+  #tabs{display:flex;gap:4px;padding:4px 10px 0;border-bottom:1px solid #eee}
+  #tabs button{flex:1;border:0;background:none;padding:6px 2px;font-size:12.5px;cursor:pointer;color:#666;border-bottom:2px solid transparent}
+  #tabs button.on{color:#8b3327;border-bottom-color:#8b3327;font-weight:600}
+  .tab{padding:6px 12px 10px;overflow:auto}
+  .tab label{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
   #legend .row{display:flex;flex-wrap:wrap;gap:4px 10px;margin:2px 0 6px;color:#444}
-  #legend span,#panel label{display:inline-flex;align-items:center;gap:4px}
-  #panel img{flex:none}
-  #hint{color:#888;font-size:12px;margin-top:4px}
+  #legend span{display:inline-flex;align-items:center;gap:4px}
+  .tab img{flex:none}
+  .sub{color:#888;font-size:12px;margin:6px 0 2px}
+  .list{list-style:none;margin:4px 0;padding:0}
+  .list li{display:flex;gap:6px;align-items:flex-start}
+  .list li .t{flex:1}
+  .list li .x{border:0;background:none;color:#aaa;font-size:16px;cursor:pointer;padding:0 2px}
+  .num{flex:none;width:18px;height:18px;border-radius:50%;background:#8b3327;color:#fff;font-size:11px;display:inline-flex;align-items:center;justify-content:center;margin-top:1px}
+  .btns a,.btns button{display:inline-block;margin:6px 8px 0 0;font-size:12.5px;color:#1a73e8;text-decoration:none;border:0;background:none;padding:0;cursor:pointer}
+  #panel.folded .tab,#panel.folded #tabs{display:none}
   #level{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);z-index:5;background:rgba(24,27,24,.82);color:#fff;border-radius:14px;padding:4px 12px;font-size:12px;pointer-events:none;white-space:nowrap}
-  .pop{font-size:13px;line-height:1.5;max-width:260px}
-  .pop b{font-size:15px}
-  .pop .meta{color:#666}
-  .pop .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0}
-  .pop a{display:inline-block;margin:4px 8px 0 0;color:#1a73e8;text-decoration:none}
   .mini .maplibregl-popup-content{border-radius:12px;padding:0;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.22)}
   .mini .maplibregl-popup-close-button{z-index:2;width:26px;height:26px;margin:6px;border-radius:50%;background:rgba(255,255,255,.9);font-size:17px;line-height:24px}
   .card{width:250px;font-size:13px;line-height:1.5}
@@ -32,53 +57,64 @@
   .card .body{padding:9px 12px 10px}
   .card b{font-size:15px}
   .card .meta{color:#666}
-  .card .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0}
+  .card .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0;font-size:12px}
   .card .go{margin-top:5px;color:#8b3327;font-weight:600}
-  .card .links a{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none}
+  .card .links a,.card .links button{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none;border:0;background:none;padding:0;font:inherit;cursor:pointer}
+  .card .links .fav.on{color:#c98a00}
+  .card .report{display:block;margin-top:6px;font-size:11.5px;color:#999;text-decoration:none}
+  #toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(24,27,24,.88);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;display:none}
   @media (max-width:600px){
-    #panel{top:auto;bottom:calc(56px + env(safe-area-inset-bottom));left:8px;right:8px;max-width:none}
+    #panel{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:52vh}
     #level{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
-    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
+    .maplibregl-ctrl-bottom-right{bottom:calc(96px + env(safe-area-inset-bottom))}
+    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-in,.maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-out{display:none}
   }
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="loading">地図を読み込み中… / 地图加载中… / Loading map…</div>
 <div id="panel">
-  <h1>EDO RAMBLE · 東京23区</h1>
-  <select id="lang"><option value="0">中文</option><option value="1">日本語</option><option value="2">English</option></select>
-  <div id="legend"></div>
-  <div id="layers"></div>
-  <div id="hint"></div>
+  <div id="bar"><h1>EDO RAMBLE · 東京23区</h1>
+    <select id="lang" aria-label="Language"><option value="0">中文</option><option value="1">日本語</option><option value="2">English</option></select>
+    <button id="fold" type="button" aria-expanded="true">▾</button></div>
+  <div id="search"><input id="q" type="search" autocomplete="off"><ul id="hits"></ul></div>
+  <div id="tabs"><button data-tab="layers" class="on"></button><button data-tab="routes"></button><button data-tab="fav"></button></div>
+  <div class="tab" id="tab-layers"><div id="legend"></div><div id="cats"></div><div id="layers"></div><div class="sub" id="hint"></div></div>
+  <div class="tab" id="tab-routes" hidden></div>
+  <div class="tab" id="tab-fav" hidden></div>
 </div>
 <div id="level"></div>
+<div id="toast"></div>
 <script>
 const GUIDE = 'https://millennialdreamer.github.io/edo-ramble-guides/';
+const ISSUE = 'https://github.com/millennialdreamer/edo-ramble-guides/issues/new';
 // 缩放分级：全市看一级，区级（13）加二级，町级（15）加三级；低一级的始终保留
 const TIER_MIN_ZOOM = {1:0, 2:13, 3:15};
-const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社/新增精选：勾选后放大到这一级才出现，不勾选永远不显示
-// 淡色：fill 填在圆心/图形里，edge 是同色系稍深的描边，保证浅色在底图上也看得清
+const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社：勾选后放大到这一级才出现，不勾选永远不显示
 const STYLE = {
   art:{fill:'#FFE58F',edge:'#D4A82A'}, culture:{fill:'#AACCF2',edge:'#5B8DC6'}, nature:{fill:'#BCE3B5',edge:'#5FA35A'},
   temple:{fill:'#D6D6D6',edge:'#8A8A8A'}, shrine:{fill:'#F6B0B0',edge:'#C65C5C'},
 };
 const CATS = ['art','culture','nature'];
 const CAT_MERGE = {history:'culture', shop:'culture'};   // 历史、商业并入人文，只分三类
-const CAT_NAME = {art:['艺术','アート','Art'],culture:['人文','人文','Culture'],nature:['自然','自然','Nature']};
+const CAT_NAME = {art:['艺术','アート','Art'],culture:['人文·历史','歴史・文化','History & culture'],nature:['自然·庭园','自然・庭園','Nature & gardens']};
 const GROUPS = {temple:{shape:'square',t:['寺院','寺院','Temples']},shrine:{shape:'triangle',t:['神社','神社','Shrines']}};
+const WARD = {'千代田区':['千代田区','Chiyoda'],'中央区':['中央区','Chūō'],'港区':['港区','Minato'],'新宿区':['新宿区','Shinjuku'],'文京区':['文京区','Bunkyō'],
+  '台東区':['台东区','Taitō'],'墨田区':['墨田区','Sumida'],'江東区':['江东区','Kōtō'],'品川区':['品川区','Shinagawa'],'目黒区':['目黑区','Meguro'],'大田区':['大田区','Ōta'],
+  '世田谷区':['世田谷区','Setagaya'],'渋谷区':['涩谷区','Shibuya'],'中野区':['中野区','Nakano'],'杉並区':['杉并区','Suginami'],'豊島区':['丰岛区','Toshima'],'北区':['北区','Kita'],
+  '荒川区':['荒川区','Arakawa'],'板橋区':['板桥区','Itabashi'],'練馬区':['练马区','Nerima'],'足立区':['足立区','Adachi'],'葛飾区':['葛饰区','Katsushika'],'江戸川区':['江户川区','Edogawa']};
+const wardName = w => WARD[w] ? [WARD[w][0], w, WARD[w][1]][lang] : w;
 const PR = 2;   // 图标按两倍像素画，手机上不发虚
-// 一级＝一个实心圆（最大），二级＝两个同心圆，三级＝三个同心圆；圆心填类别颜色
 function drawIcon(shape, tier, st){
   const D = shape === 'circle' ? {1:26, 2:22, 3:21}[tier] : 17;
   const cv = document.createElement('canvas'); cv.width = cv.height = D * PR;
   const g = cv.getContext('2d'); g.scale(PR, PR); const m = D / 2;
   g.lineWidth = 1.5; g.strokeStyle = st.edge; g.fillStyle = st.fill;
   if (shape === 'circle') {
-    g.beginPath(); g.arc(m, m, m - 0.3, 0, 7); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();   // 白底，压在底图上更干净
+    g.beginPath(); g.arc(m, m, m - 0.3, 0, 7); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();
     const R = m - 1.6, core = {1:R, 2:R * 0.5, 3:R * 0.34}[tier];
-    for (let i = tier - 1; i >= 1; i--) {   // 外圈只描边
-      g.beginPath(); g.arc(m, m, core + i * (R - core) / (tier - 1), 0, 7); g.stroke();
-    }
+    for (let i = tier - 1; i >= 1; i--) { g.beginPath(); g.arc(m, m, core + i * (R - core) / (tier - 1), 0, 7); g.stroke(); }
     g.beginPath(); g.arc(m, m, core, 0, 7); g.fillStyle = st.fill; g.fill(); g.stroke();
   } else if (shape === 'square') {
     g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0.5, 0.5, D - 1, D - 1);
@@ -95,114 +131,284 @@ const UI = {
   hint:['寺院、神社勾选后放大到街区可见','寺院・神社はチェック後、街区まで拡大すると表示','Temples & shrines: tick, then zoom to street level'],
   tier:[['一级','二级','三级'],['一級','二級','三級'],['Top','Notable','More']],
   level:[['全市 · 一级景点','区 · 一级＋二级','町 · 全部等级'],['全市・一級','区・一級＋二級','町・全等級'],['City · top spots','Ward · top + notable','Street · all']],
-  go:['轻点卡片 · 看实拍导览 →','カードをタップ · 実写ガイドへ →','Tap the card for the photo guide →'],
-  web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],guide:['实拍导览','実写ガイド','Photo guide'],
+  go:['轻点卡片 · 看实拍导览 →','カードをタップ · 写真ガイドへ →','Tap the card for the photo guide →'],
+  web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],
+  search:['搜景点、寺社、地址…','スポット・寺社・住所を検索…','Search places, temples, addresses…'],
+  none:['没找到','見つかりません','No match'],
+  tabs:[['图层','步行路线','我的清单'],['表示','散策ルート','マイリスト'],['Layers','Walks','My list']],
+  cats:['显示类别','表示するカテゴリー','Show categories'], guideOnly:['只看有实拍导览的','写真ガイドありのみ','Only places with a photo guide'],
+  fav:['☆ 收藏','☆ 保存','☆ Save'], faved:['★ 已收藏','★ 保存済み','★ Saved'],
+  report:['信息有误？告诉我们','情報の誤りを報告','Spotted an error? Tell us'],
+  favEmpty:['还没有收藏。点地图上的景点，在卡片里点「☆ 收藏」。','まだありません。地図のスポットを開き「☆ 保存」を押してください。','Nothing saved yet. Open a place on the map and tap “☆ Save”.'],
+  favSort:['按顺路重排','近い順に並べ替え','Sort into a walking order'], favNav:['用 Google 地图按顺序步行导航','Google マップで順番に徒歩ナビ','Walk them in order on Google Maps'],
+  favPart:['第 {n} 段','{n} 区間目','Leg {n}'], favShare:['复制清单链接','リストのリンクをコピー','Copy list link'], favClear:['清空','すべて削除','Clear'],
+  copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已加入清单','マイリストに追加','Saved to your list'],
+  routesIntro:['10 条两三小时的散步路线，串起附近有实拍导览的景点。连线是直线示意，实际走法看 Google 地图。','実写ガイドのあるスポットをつなぐ 2〜3 時間の散策ルート 10 本。線は直線の目安で、実際の道順は Google マップで。','Ten 2–3 hour walks linking nearby places that have photo guides. Lines are straight-line sketches; use Google Maps for the actual path.'],
+  stops:['{n} 站 · 直线约 {km} km','{n} か所・直線約 {km} km','{n} stops · ~{km} km straight-line'],
+  routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'],
 };
 const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
 const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let lang = 0, on = {temple:false,shrine:false}, baseLabels = [];
+const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]);
+const qs = new URLSearchParams(location.search);
+let lang = {zh:0, ja:1, en:2}[qs.get('lang')] ?? (/^ja/i.test(navigator.language) ? 1 : /^zh/i.test(navigator.language) ? 0 : 2);
+let on = {temple:false, shrine:false}, cats = {art:true, culture:true, nature:true}, guideOnly = false;
+let baseLabels = [], pts = [], notes = [], routes = [], keyIndex = new Map(), activeRoute = null, tab = 'layers';
+const keyOf = p => p.guide || p.p.join(',');
+let fav = []; try { fav = JSON.parse(localStorage.getItem('edo-fav') || '[]'); } catch (e) {}
+const saveFav = () => { try { localStorage.setItem('edo-fav', JSON.stringify(fav)); } catch (e) {} };
+const narrow = () => innerWidth <= 600;
 
 const map = new maplibregl.Map({
   container:'map', style:'https://tiles.openfreemap.org/styles/liberty',
-  // 初始视野按屏幕大小框住九成一级景点所在的都心范围（周边几个一级点缩小一点就看到）（电脑左边让出图层面板，手机下边让出面板）
   bounds:[[139.672,35.636],[139.868,35.754]],
-  fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:270,right:50} : {top:50,bottom:170,left:10,right:10}},
+  fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:290,right:50} : {top:40,bottom:110,left:10,right:10}},
   minZoom:9, maxZoom:19, attributionControl:{compact:true},
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
-map.addControl(new maplibregl.GeolocateControl({trackUserLocation:true}), 'bottom-right');
+const geo = new maplibregl.GeolocateControl({trackUserLocation:true});
+map.addControl(geo, 'bottom-right');
+let here = null; geo.on('geolocate', e => here = [e.coords.latitude, e.coords.longitude]);
 map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
+map.on('error', e => { const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
 
+function toast(s){ const t = document.getElementById('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 1800); }
 function setLabelLanguage(){
-  // 底图地名跟着切换：中文用 name:zh，英文用 name:en，日文用当地名
   const field = ['name:zh', null, 'name:en'][lang];
-  for (const id of baseLabels) map.setLayoutProperty(id, 'text-field',
-    field ? ['coalesce', ['get', field], ['get', 'name']] : ['get', 'name']);
+  for (const id of baseLabels) map.setLayoutProperty(id, 'text-field', field ? ['coalesce', ['get', field], ['get', 'name']] : ['get', 'name']);
+}
+function setFold(f){
+  const pn = document.getElementById('panel'); pn.classList.toggle('folded', f);
+  const b = document.getElementById('fold'); b.textContent = f ? '▴' : '▾'; b.setAttribute('aria-expanded', String(!f));
 }
 function drawPanel(){
+  document.getElementById('lang').value = lang;
+  document.getElementById('q').placeholder = UI.search[lang];
+  document.querySelectorAll('#tabs button').forEach((b, i) => {
+    b.textContent = UI.tabs[lang][i] + (b.dataset.tab === 'fav' && fav.length ? ` (${fav.length})` : '');
+    b.classList.toggle('on', b.dataset.tab === tab);
+  });
+  for (const t of ['layers','routes','fav']) document.getElementById('tab-' + t).hidden = t !== tab;
   const grey = {fill:'#eeeeee', edge:'#777777'};
   document.getElementById('legend').innerHTML =
-    `<div class="row">${[1,2,3].map(t => `<span>${iconUrl('circle', t, grey, {1:18,2:16,3:15}[t])}${UI.tier[lang][t-1]}</span>`).join('')}</div>` +
-    `<div class="row">${CATS.map(c => `<span>${iconUrl('circle', 1, STYLE[c], 12)}${CAT_NAME[c][lang]}</span>`).join('')}</div>`;
+    `<div class="row">${[1,2,3].map(t => `<span>${iconUrl('circle', t, grey, {1:18,2:16,3:15}[t])}${UI.tier[lang][t-1]}</span>`).join('')}</div>`;
+  document.getElementById('cats').innerHTML = `<div class="sub">${UI.cats[lang]}</div>` +
+    CATS.map(c => `<label><input type="checkbox" data-c="${c}" ${cats[c]?'checked':''}>${iconUrl('circle', 1, STYLE[c], 13)}${CAT_NAME[c][lang]}</label>`).join('') +
+    `<label><input type="checkbox" id="guideOnly" ${guideOnly?'checked':''}>${UI.guideOnly[lang]}</label>`;
   document.getElementById('layers').innerHTML = Object.entries(GROUPS).map(([g,v]) =>
     `<label><input type="checkbox" data-g="${g}" ${on[g]?'checked':''}>${iconUrl(v.shape, 3, STYLE[g], 13)}${v.t[lang]}</label>`).join('');
   document.getElementById('hint').textContent = UI.hint[lang];
-  document.querySelectorAll('#layers input').forEach(el => el.onchange = () => {
-    on[el.dataset.g] = el.checked;   // 点位还没加载完就勾选也不报错：加载完会按这里记下的状态显示
-    if (map.getLayer('pt-' + el.dataset.g)) map.setLayoutProperty('pt-' + el.dataset.g, 'visibility', el.checked ? 'visible' : 'none');
-  });
+  document.querySelectorAll('#layers input').forEach(el => el.onchange = () => setGroup(el.dataset.g, el.checked));
+  document.querySelectorAll('#cats input[data-c]').forEach(el => el.onchange = () => { cats[el.dataset.c] = el.checked; applyFilter(); });
+  document.getElementById('guideOnly').onchange = e => { guideOnly = e.target.checked; applyFilter(); };
+  drawRoutes(); drawFav();
+}
+function setGroup(g, v){
+  on[g] = v;
+  if (map.getLayer('pt-' + g)) map.setLayoutProperty('pt-' + g, 'visibility', v ? 'visible' : 'none');
+  const el = document.querySelector(`#layers input[data-g="${g}"]`); if (el) el.checked = v;
+}
+function applyFilter(){
+  const f = ['all', ['in', ['get','c'], ['literal', CATS.filter(c => cats[c])]]];
+  if (guideOnly) f.push(['has', 'guide']);
+  for (const t of [1,2,3]) if (map.getLayer('pt-main' + t)) map.setFilter('pt-main' + t, f);
 }
 function showLevel(){ document.getElementById('level').textContent = UI.level[lang][LEVEL(map.getZoom()) - 1]; }
 const guideUrl = p => p.guide ? `${GUIDE}?lang=${['zh','ja','en'][lang]}#place=${encodeURIComponent(p.guide)}` : '';
+const nm = p => p.n[lang];
+const sub = p => { const s = p.n[[1, 2, 1][lang]]; return s !== p.n[lang] ? s : ''; };
+function issueUrl(p){
+  const t = `[${['纠错','誤り報告','Correction'][lang]}] ${p.n[1]}${p.guide ? ' (' + p.guide + ')' : ''}`;
+  const b = `${p.n.join(' / ')}\n${p.p.join(',')}\n${p.a || ''}\n\n${['哪里不对？正确的是什么？（可附出处链接）','どこが違いますか？正しい情報は？（出典リンクがあれば）','What is wrong, and what is correct? (a source link helps)'][lang]}\n`;
+  return `${ISSUE}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`;
+}
 // 迷你卡片：有导览的点带首图小图，点卡片（或再点一次同一个图标）进导览首页
 function cardHtml(p){
-  const n = JSON.parse(p.n), dest = encodeURIComponent(p.dest);
+  const dest = encodeURIComponent(p.dest);
   const dir = m => `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${m}`;
   const st = STYLE[p.g === 'temple' || p.g === 'shrine' ? p.g : p.c] || STYLE.culture;
   const tierName = p.g === 'temple' || p.g === 'shrine' ? GROUPS[p.g].t[lang] : UI.tier[lang][p.t - 1];
   const thumb = p.img ? `<div class="thumb" style="background:${st.fill}"><img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></div>`
                       : (p.guide ? `<div class="thumb" style="background:${st.fill}"></div>` : '');
+  const isFav = fav.includes(keyOf(p));
   return `<div class="card${p.guide ? ' has-guide' : ''}" data-href="${esc(guideUrl(p))}">${thumb}
-    <div class="body"><b>${esc(n[lang])}</b><div class="meta">${esc(lang===2?n[1]:n[2])}</div>
-    <div class="meta">${esc(p.w)} · ${esc(tierName)}${p.g==='main'||p.g==='extra' ? ' · ' + CAT_NAME[p.c][lang] : ''}</div>
-    ${p.note?`<div class="note">${esc(p.note)}</div>`:''}
-    ${p.guide?`<div class="go">${UI.go[lang]}</div>`:''}
-    <div class="links">${p.web?`<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>`:''}<a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a><a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a></div></div></div>`;
+    <div class="body"><b>${esc(nm(p))}</b>${sub(p) ? `<div class="meta">${esc(sub(p))}</div>` : ''}
+    <div class="meta">${esc(wardName(p.w))} · ${esc(tierName)}${p.g==='main'||p.g==='extra' ? ' · ' + CAT_NAME[p.c][lang] : ''}</div>
+    ${p.note !== undefined && notes[p.note] ? `<div class="note">${esc(notes[p.note][lang])}</div>` : ''}
+    ${p.guide ? `<div class="go">${UI.go[lang]}</div>` : ''}
+    <div class="links"><button type="button" class="fav${isFav ? ' on' : ''}">${isFav ? UI.faved[lang] : UI.fav[lang]}</button>${p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>` : ''}<a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a><a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a></div>
+    <a class="report" href="${esc(issueUrl(p))}" target="_blank" rel="noopener">${UI.report[lang]}</a></div></div>`;
 }
 let cardPopup = null, cardKey = '';
 function openGuide(href){ if (href) window.open(href, '_blank', 'noopener'); }
-function showCard(f){
-  const p = f.properties, key = p.n + p.p;
+function showCard(i){
+  const p = pts[i], key = keyOf(p);
   if (cardPopup && cardPopup.isOpen() && cardKey === key) { openGuide(guideUrl(p)); return; }   // 再点一次同一个图标：进导览
   cardPopup?.remove();
   cardKey = key;
-  cardPopup = new maplibregl.Popup({offset:14, maxWidth:'260px', className:'mini'}).setLngLat(f.geometry.coordinates).setHTML(cardHtml(p)).addTo(map);
+  cardPopup = new maplibregl.Popup({offset:14, maxWidth:'260px', className:'mini'}).setLngLat([p.p[1], p.p[0]]).setHTML(cardHtml(p)).addTo(map);
   const card = cardPopup.getElement().querySelector('.card');
-  card.addEventListener('click', e => { if (!e.target.closest('a')) openGuide(card.dataset.href); });
+  card.addEventListener('click', e => {
+    const fb = e.target.closest('.fav');
+    if (fb) { toggleFav(p); const f = fav.includes(key); fb.classList.toggle('on', f); fb.textContent = f ? UI.faved[lang] : UI.fav[lang]; return; }
+    if (!e.target.closest('a')) openGuide(card.dataset.href);
+  });
+}
+// 跳到某个点：寺社层没开就打开，飞过去并弹卡片
+function go(i){
+  const p = pts[i];
+  if ((p.g === 'temple' || p.g === 'shrine') && !on[p.g]) setGroup(p.g, true);
+  map.flyTo({center:[p.p[1], p.p[0]], zoom:Math.max(map.getZoom(), 16), offset: narrow() ? [0, -90] : [120, 0]});
+  showCard(i);
+  if (narrow()) setFold(true);
+}
+// 搜索：三语名字、地址都能搜，有导览、等级高的排前面
+const norm = s => String(s||'').normalize('NFKC').toLowerCase();
+function search(){
+  const q = norm(document.getElementById('q').value.trim()), ul = document.getElementById('hits');
+  if (!q) { ul.innerHTML = ''; return; }
+  const hits = [];
+  pts.forEach((p, i) => {
+    const hay = p._s ||= norm(p.n.join(' ') + ' ' + (p.a || '') + ' ' + p.w + ' ' + (WARD[p.w] || []).join(' '));
+    const k = hay.indexOf(q); if (k < 0) return;
+    hits.push([(norm(p.n[lang]).startsWith(q) ? 0 : 2) + (p.guide ? 0 : 1) + p.t * 0.1, i]);
+  });
+  hits.sort((a, b) => a[0] - b[0]);
+  ul.innerHTML = hits.length ? hits.slice(0, 12).map(([, i]) => { const p = pts[i];
+    return `<li data-i="${i}">${esc(nm(p))}<small>${esc(wardName(p.w))} · ${esc(p.g === 'temple' || p.g === 'shrine' ? GROUPS[p.g].t[lang] : CAT_NAME[p.c][lang])}${p.guide ? ' · 📷' : ''}</small></li>`; }).join('')
+    : `<li>${UI.none[lang]}</li>`;
+}
+// 收藏清单：存在本机浏览器里；可按顺路重排、分段交给 Google 地图步行导航、复制成链接
+function toggleFav(p){
+  const k = keyOf(p), j = fav.indexOf(k);
+  if (j >= 0) fav.splice(j, 1); else { fav.push(k); toast(UI.saved[lang]); }
+  saveFav(); drawFav(); drawTabs();
+}
+function drawTabs(){ document.querySelectorAll('#tabs button').forEach((b, i) => b.textContent = UI.tabs[lang][i] + (b.dataset.tab === 'fav' && fav.length ? ` (${fav.length})` : '')); }
+const km = (a, b) => 6371 * Math.hypot((a[0]-b[0]) * Math.PI/180, (a[1]-b[1]) * Math.PI/180 * Math.cos(a[0] * Math.PI/180));
+function nearestOrder(list, start){
+  const rest = list.slice(), out = [];
+  let cur = start || rest[0].p;
+  while (rest.length) { let bi = 0; rest.forEach((p, i) => { if (km(cur, p.p) < km(cur, rest[bi].p)) bi = i; }); cur = rest[bi].p; out.push(rest.splice(bi, 1)[0]); }
+  return out;
+}
+function navLinks(list){
+  // Google 地图网址一次最多 1 起点 + 8 途经 + 1 终点，多了就分段
+  const out = [];
+  for (let s = 0; s < list.length - 1; s += 9) {
+    const seg = list.slice(s, s + 10), ll = p => p.p.join(',');
+    const u = new URL('https://www.google.com/maps/dir/');
+    u.search = new URLSearchParams({api:'1', origin:ll(seg[0]), destination:ll(seg[seg.length-1]), travelmode:'walking', ...(seg.length > 2 ? {waypoints: seg.slice(1, -1).map(ll).join('|')} : {})});
+    out.push(u.href);
+  }
+  if (list.length === 1) out.push(`https://www.google.com/maps/dir/?api=1&destination=${list[0].p.join(',')}&travelmode=walking`);
+  return out;
+}
+function drawFav(){
+  const el = document.getElementById('tab-fav'); if (!pts.length) return;
+  const list = fav.map(k => keyIndex.get(k)).filter(i => i !== undefined);
+  if (!list.length) { el.innerHTML = `<p class="sub">${UI.favEmpty[lang]}</p>`; return; }
+  const links = navLinks(list.map(i => pts[i]));
+  el.innerHTML = `<ul class="list">${list.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}<small>${esc(wardName(pts[i].w))}</small></span><button class="x" data-k="${esc(keyOf(pts[i]))}" aria-label="remove">×</button></li>`).join('')}</ul>
+    <div class="btns"><button id="favSort">${UI.favSort[lang]}</button><button id="favShare">${UI.favShare[lang]}</button><button id="favClear">${UI.favClear[lang]}</button></div>
+    <div class="sub">${UI.favNav[lang]}</div><div class="btns">${links.map((u, n) => `<a href="${u}" target="_blank" rel="noopener">${links.length > 1 ? fmt(UI.favPart[lang], {n:n+1}) : 'Google Maps'} ↗</a>`).join('')}</div>`;
+  el.querySelectorAll('li').forEach(li => li.onclick = e => { if (e.target.closest('.x')) { fav.splice(fav.indexOf(e.target.dataset.k), 1); saveFav(); drawFav(); drawTabs(); } else go(+li.dataset.i); });
+  document.getElementById('favSort').onclick = () => { fav = nearestOrder(list.map(i => pts[i]), here).map(keyOf); saveFav(); drawFav(); };
+  document.getElementById('favClear').onclick = () => { fav = []; saveFav(); drawFav(); drawTabs(); };
+  document.getElementById('favShare').onclick = () => {
+    const u = location.origin + location.pathname + '?lang=' + ['zh','ja','en'][lang] + '#fav=' + fav.map(encodeURIComponent).join(',');
+    (navigator.clipboard?.writeText(u) || Promise.reject()).then(() => toast(UI.copied[lang]), () => prompt('', u));
+  };
+}
+// 主题步行路线
+function drawRoutes(){
+  const el = document.getElementById('tab-routes'); if (!routes.length) return;
+  if (activeRoute) {
+    const r = activeRoute, list = r.idx.map(i => pts[i]), links = navLinks(list);
+    el.innerHTML = `<div class="btns"><button id="routeExit">${UI.routeExit[lang]}</button></div><b>${esc(r.t[lang])}</b><p class="sub">${esc(r.d[lang])}</p>
+      <ul class="list">${r.idx.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}</span></li>`).join('')}</ul>
+      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}</div>`;
+    el.querySelectorAll('li').forEach(li => li.onclick = () => go(+li.dataset.i));
+    document.getElementById('routeExit').onclick = () => showRoute(null);
+    return;
+  }
+  el.innerHTML = `<p class="sub">${UI.routesIntro[lang]}</p><ul class="list">${routes.map((r, n) => `<li data-r="${n}"><span class="t">${esc(r.t[lang])}<small>${fmt(UI.stops[lang], {n:r.idx.length, km:r.km})}</small></span></li>`).join('')}</ul>`;
+  el.querySelectorAll('li').forEach(li => li.onclick = () => showRoute(routes[+li.dataset.r]));
+}
+function showRoute(r){
+  activeRoute = r;
+  const coords = r ? r.idx.map(i => [pts[i].p[1], pts[i].p[0]]) : [];
+  map.getSource('route').setData({type:'FeatureCollection', features: r ? [{type:'Feature', geometry:{type:'LineString', coordinates:coords}, properties:{}},
+    ...coords.map((c, n) => ({type:'Feature', geometry:{type:'Point', coordinates:c}, properties:{n:String(n+1)}}))] : []});
+  if (r) {
+    const b = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+    map.fitBounds(b, {padding: narrow() ? {top:60, bottom:innerHeight * 0.5, left:30, right:30} : {top:60, bottom:60, left:320, right:60}, maxZoom:16});
+    history.replaceState(null, '', '#route=' + r.id);
+  } else if (location.hash.startsWith('#route=')) history.replaceState(null, '', location.pathname + location.search);
+  drawRoutes();
 }
 // 名字：一级从全市视野就显示，二级放大到区，三级放大到町；挤不下的自动不显示，一级优先
 const LABEL_ZOOM = {1:11, 2:14, 3:16, toggle:16.5};
 const labelField = z => ['step', ['zoom'], '', z, ['get', 'n' + lang]];
 map.on('load', async () => {
+  document.getElementById('loading').remove();
+  document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field']).map(l => l.id);
-  const pts = await (await fetch('points.json')).json();
-  // 新增精选（博物馆/庭园/名桥/喫茶）按自己的类别并进三级，不再单独成层
+  const [P, R, N] = await Promise.all([fetch('points.json').then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json').then(r => r.json()).catch(() => [])]);
+  pts = P; notes = N;
+  pts.forEach((p, i) => { p.c = CAT_MERGE[p.c] || p.c; keyIndex.set(keyOf(p), i); });
+  routes = R.map(r => ({...r, idx: r.stops.map(k => keyIndex.get(k)).filter(i => i !== undefined)})).filter(r => r.idx.length > 1);
   const by = {};
-  for (const p of pts) { p.c = CAT_MERGE[p.c] || p.c; }
-  for (const p of pts) (by[p.g === 'main' || p.g === 'extra' ? 'main' + p.t : p.g] ||= []).push(p);
+  pts.forEach((p, i) => (by[p.g === 'main' || p.g === 'extra' ? 'main' + p.t : p.g] ||= []).push(i));
   const addIcon = (id, cv) => map.addImage(id, cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), {pixelRatio:PR});
   for (const t of [1,2,3]) for (const c of CATS) addIcon(`c${t}-${c}`, drawIcon('circle', t, STYLE[c]));
   for (const g of Object.keys(GROUPS)) addIcon('g-' + g, drawIcon(GROUPS[g].shape, 3, STYLE[g]));
-  // 画的顺序：寺社在最下，三级、二级、一级依次往上，一级永远在最上面
   for (const name of ['temple','shrine','main3','main2','main1']) {
-    map.addSource(name, {type:'geojson', data:{type:'FeatureCollection', features:(by[name]||[]).map(p => ({type:'Feature',
-      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{...p, n:JSON.stringify(p.n), n0:p.n[0], n1:p.n[1], n2:p.n[2]}}))}});
+    map.addSource(name, {type:'geojson', data:{type:'FeatureCollection', features:(by[name]||[]).map(i => { const p = pts[i]; return {type:'Feature',
+      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{i, c:p.c, n0:p.n[0], n1:p.n[1], n2:p.n[2], ...(p.guide ? {guide:p.guide} : {})}}; })}});
     const main = name.startsWith('main'), t = main ? +name.slice(4) : 3;
     map.addLayer({id:'pt-' + name, type:'symbol', source:name,
       minzoom: main ? TIER_MIN_ZOOM[t] : TOGGLE_MIN_ZOOM,
       layout:{visibility: main || on[name] ? 'visible' : 'none',
         'icon-image': main ? ['concat', 'c' + t + '-', ['match', ['get','c'], CATS, ['get','c'], 'culture']] : 'g-' + name,
-        'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.62, 12, 0.8, 15, 1, 18, 1.25],   // 缩得越小图标越小，免得都心挤成一团
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.62, 12, 0.8, 15, 1, 18, 1.25],
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'text-field': labelField(main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle), 'text-font':['Noto Sans Regular'],
         'text-size': main && t === 1 ? 13 : 12, 'text-max-width': 9, 'text-optional': true,
         'text-variable-anchor':['top','bottom','right','left'], 'text-radial-offset': main && t === 1 ? 1.15 : 1},
       paint:{'text-color':'#3a3a3a', 'text-halo-color':'rgba(255,255,255,.95)', 'text-halo-width':1.6}});
-    map.on('click', 'pt-' + name, e => showCard(e.features[0]));
+    map.on('click', 'pt-' + name, e => showCard(e.features[0].properties.i));
     map.on('mouseenter', 'pt-' + name, () => map.getCanvas().style.cursor = 'pointer');
     map.on('mouseleave', 'pt-' + name, () => map.getCanvas().style.cursor = '');
   }
-  setLabelLanguage(); showLevel();
+  map.addSource('route', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'route-line', type:'line', source:'route', filter:['==', ['geometry-type'], 'LineString'],
+    paint:{'line-color':'#8b3327', 'line-width':3, 'line-opacity':.75, 'line-dasharray':[2, 1.4]}}, 'pt-temple');
+  map.addLayer({id:'route-num', type:'circle', source:'route', filter:['==', ['geometry-type'], 'Point'], paint:{'circle-radius':10, 'circle-color':'#8b3327', 'circle-stroke-color':'#fff', 'circle-stroke-width':2}});
+  map.addLayer({id:'route-txt', type:'symbol', source:'route', filter:['==', ['geometry-type'], 'Point'],
+    layout:{'text-field':['get','n'], 'text-font':['Noto Sans Bold'], 'text-size':11, 'text-allow-overlap':true}, paint:{'text-color':'#fff'}});
+  setLabelLanguage(); showLevel(); drawPanel();
+  // 链接直达：#route=路线 / #place=导览ID / #fav=清单
+  const h = decodeURIComponent(location.hash.slice(1)), [k, v] = [h.split('=')[0], h.slice(h.indexOf('=') + 1)];
+  if (k === 'route') { const r = routes.find(r => r.id === v); if (r) { tab = 'routes'; drawPanel(); showRoute(r); } }
+  else if (k === 'place' && keyIndex.has(v)) go(keyIndex.get(v));
+  else if (k === 'fav') { const add = v.split(',').filter(x => keyIndex.has(x) && !fav.includes(x)); fav.push(...add); saveFav(); tab = 'fav'; drawPanel(); }
 });
 map.on('zoom', showLevel);
 document.getElementById('lang').onchange = e => {
   lang = +e.target.value; document.documentElement.lang = ['zh-Hans','ja','en'][lang];
-  drawPanel(); showLevel(); if (map.isStyleLoaded()) setLabelLanguage();
+  drawPanel(); showLevel(); search(); if (map.isStyleLoaded()) setLabelLanguage();
   for (const [name, z] of [['main1',LABEL_ZOOM[1]],['main2',LABEL_ZOOM[2]],['main3',LABEL_ZOOM[3]],['temple',LABEL_ZOOM.toggle],['shrine',LABEL_ZOOM.toggle]])
     if (map.getLayer('pt-' + name)) map.setLayoutProperty('pt-' + name, 'text-field', labelField(z));
-  document.querySelectorAll('.maplibregl-popup').forEach(p => p.remove());
+  cardPopup?.remove();
 };
-drawPanel();
+document.getElementById('fold').onclick = () => setFold(!document.getElementById('panel').classList.contains('folded'));
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; drawPanel(); });
+document.getElementById('q').oninput = search;
+document.getElementById('q').onfocus = () => setFold(false);
+document.getElementById('hits').onclick = e => { const li = e.target.closest('li[data-i]'); if (li) { go(+li.dataset.i); document.getElementById('hits').innerHTML = ''; document.getElementById('q').blur(); } };
+document.documentElement.lang = ['zh-Hans','ja','en'][lang];
+drawPanel(); if (narrow()) setFold(true);
 </script>
 </body>
 </html>
