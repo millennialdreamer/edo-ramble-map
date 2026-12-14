@@ -159,6 +159,8 @@ let fav = []; try { fav = JSON.parse(localStorage.getItem('edo-fav') || '[]'); }
 const saveFav = () => { try { localStorage.setItem('edo-fav', JSON.stringify(fav)); } catch (e) {} };
 const narrow = () => innerWidth <= 600;
 
+// 点位数据和底图同时开始下载，不等底图加载完才去拿
+const DATA = Promise.all([fetch('points.json').then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json').then(r => r.json()).catch(() => [])]);
 const map = new maplibregl.Map({
   container:'map', style:'https://tiles.openfreemap.org/styles/liberty',
   bounds:[[139.672,35.636],[139.868,35.754]],
@@ -354,7 +356,7 @@ map.on('load', async () => {
   document.getElementById('loading').remove();
   document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
   baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field']).map(l => l.id);
-  const [P, R, N] = await Promise.all([fetch('points.json').then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json').then(r => r.json()).catch(() => [])]);
+  const [P, R, N] = await DATA;
   pts = P; notes = N;
   pts.forEach((p, i) => { p.c = CAT_MERGE[p.c] || p.c; keyIndex.set(keyOf(p), i); });
   routes = R.map(r => ({...r, idx: r.stops.map(k => keyIndex.get(k)).filter(i => i !== undefined)})).filter(r => r.idx.length > 1);
