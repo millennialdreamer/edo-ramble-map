@@ -329,7 +329,7 @@ function drawRoutes(){
     const r = activeRoute, list = r.idx.map(i => pts[i]), links = navLinks(list);
     el.innerHTML = `<div class="btns"><button id="routeExit">${UI.routeExit[lang]}</button></div><b>${esc(r.t[lang])}</b><p class="sub">${esc(r.d[lang])}</p>
       <ul class="list">${r.idx.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}</span></li>`).join('')}</ul>
-      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}<a href="poster/?r=${r.id}&lang=${lang}">${UI.poster[lang]}</a></div>`;
+      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}<a href="poster/?r=${r.id}&lang=${['zh','ja','en'][lang]}">${UI.poster[lang]}</a></div>`;
     el.querySelectorAll('li').forEach(li => li.onclick = () => go(+li.dataset.i));
     document.getElementById('routeExit').onclick = () => showRoute(null);
     return;
