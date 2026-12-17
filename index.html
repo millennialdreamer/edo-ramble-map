@@ -145,7 +145,7 @@ const UI = {
   copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已加入清单','マイリストに追加','Saved to your list'],
   routesIntro:['10 条两三小时的散步路线，串起附近有实拍导览的景点。连线是直线示意，实际走法看 Google 地图。','実写ガイドのあるスポットをつなぐ 2〜3 時間の散策ルート 10 本。線は直線の目安で、実際の道順は Google マップで。','Ten 2–3 hour walks linking nearby places that have photo guides. Lines are straight-line sketches; use Google Maps for the actual path.'],
   stops:['{n} 站 · 直线约 {km} km','{n} か所・直線約 {km} km','{n} stops · ~{km} km straight-line'],
-  routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],
+  routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],favPoster:['把收藏做成海报','保存したスポットでポスターを作る','Make a poster of my saved spots'],
 };
 const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
 const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -312,7 +312,7 @@ function drawFav(){
   if (!list.length) { el.innerHTML = `<p class="sub">${UI.favEmpty[lang]}</p>`; return; }
   const links = navLinks(list.map(i => pts[i]));
   el.innerHTML = `<ul class="list">${list.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}<small>${esc(wardName(pts[i].w))}</small></span><button class="x" data-k="${esc(keyOf(pts[i]))}" aria-label="remove">×</button></li>`).join('')}</ul>
-    <div class="btns"><button id="favSort">${UI.favSort[lang]}</button><button id="favShare">${UI.favShare[lang]}</button><button id="favClear">${UI.favClear[lang]}</button></div>
+    <div class="btns"><a class="poster" href="poster/?lang=${['zh','ja','en'][lang]}&fav=${fav.map(encodeURIComponent).join(',')}">${UI.favPoster[lang]}</a></div><div class="btns"><button id="favSort">${UI.favSort[lang]}</button><button id="favShare">${UI.favShare[lang]}</button><button id="favClear">${UI.favClear[lang]}</button></div>
     <div class="sub">${UI.favNav[lang]}</div><div class="btns">${links.map((u, n) => `<a href="${u}" target="_blank" rel="noopener">${links.length > 1 ? fmt(UI.favPart[lang], {n:n+1}) : 'Google Maps'} ↗</a>`).join('')}</div>`;
   el.querySelectorAll('li').forEach(li => li.onclick = e => { if (e.target.closest('.x')) { fav.splice(fav.indexOf(e.target.dataset.k), 1); saveFav(); drawFav(); drawTabs(); } else go(+li.dataset.i); });
   document.getElementById('favSort').onclick = () => { fav = nearestOrder(list.map(i => pts[i]), here).map(keyOf); saveFav(); drawFav(); };
