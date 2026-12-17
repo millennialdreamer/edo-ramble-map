@@ -62,8 +62,12 @@
   .card .links a,.card .links button{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none;border:0;background:none;padding:0;font:inherit;cursor:pointer}
   .card .links .fav.on{color:#c98a00}
   .card .report{display:block;margin-top:6px;font-size:11.5px;color:#999;text-decoration:none}
+  #mk{position:absolute;top:12px;right:12px;z-index:6;display:none;background:#c23b26;color:#fff;border-radius:22px;padding:0 16px;height:44px;line-height:44px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  .btns a.poster{display:block;margin:10px 0 4px;padding:0 14px;height:44px;line-height:44px;background:#c23b26;color:#fff;border-radius:8px;font-size:14px;font-weight:600;text-align:center}
   #toast{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:6;background:rgba(24,27,24,.88);color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;display:none}
   @media (max-width:600px){
+    #mk{top:auto;right:auto;left:12px;bottom:calc(112px + env(safe-area-inset-bottom))}
+    #panel:not(.folded) ~ #mk{display:none!important}
     #panel{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:52vh}
     #level{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
     .maplibregl-ctrl-bottom-right{bottom:calc(96px + env(safe-area-inset-bottom))}
@@ -86,6 +90,7 @@
 </div>
 <div id="level"></div>
 <div id="toast"></div>
+<a id="mk" href="#"></a>
 <script>
 const GUIDE = 'https://millennialdreamer.github.io/edo-ramble-guides/';
 const ISSUE = 'https://github.com/millennialdreamer/edo-ramble-guides/issues/new';
@@ -142,7 +147,7 @@ const UI = {
   favEmpty:['还没有收藏。点地图上的景点，在卡片里点「☆ 收藏」。','まだありません。地図のスポットを開き「☆ 保存」を押してください。','Nothing saved yet. Open a place on the map and tap “☆ Save”.'],
   favSort:['按顺路重排','近い順に並べ替え','Sort into a walking order'], favNav:['用 Google 地图按顺序步行导航','Google マップで順番に徒歩ナビ','Walk them in order on Google Maps'],
   favPart:['第 {n} 段','{n} 区間目','Leg {n}'], favShare:['复制清单链接','リストのリンクをコピー','Copy list link'], favClear:['清空','すべて削除','Clear'],
-  copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已加入清单','マイリストに追加','Saved to your list'],
+  copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已加入清单 · 点红色按钮可做成海报','マイリストに追加 · 赤いボタンでポスターにできます','Saved · tap the red button to make a poster'],mkFav:['用 {n} 处收藏做海报','保存した {n} か所でポスター','Poster of my {n} spots'],mkRoute:['做成这条路线的海报','このルートをポスターに','Make a poster of this walk'],
   routesIntro:['10 条两三小时的散步路线，串起附近有实拍导览的景点。连线是直线示意，实际走法看 Google 地图。','実写ガイドのあるスポットをつなぐ 2〜3 時間の散策ルート 10 本。線は直線の目安で、実際の道順は Google マップで。','Ten 2–3 hour walks linking nearby places that have photo guides. Lines are straight-line sketches; use Google Maps for the actual path.'],
   stops:['{n} 站 · 直线约 {km} km','{n} か所・直線約 {km} km','{n} stops · ~{km} km straight-line'],
   routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],favPoster:['把收藏做成海报','保存したスポットでポスターを作る','Make a poster of my saved spots'],
@@ -286,7 +291,11 @@ function toggleFav(p){
   if (j >= 0) fav.splice(j, 1); else { fav.push(k); toast(UI.saved[lang]); }
   saveFav(); drawFav(); drawTabs();
 }
-function drawTabs(){ document.querySelectorAll('#tabs button').forEach((b, i) => b.textContent = UI.tabs[lang][i] + (b.dataset.tab === 'fav' && fav.length ? ` (${fav.length})` : '')); }
+function drawMk(){ const a = document.getElementById('mk'), L = ['zh','ja','en'][lang];
+  if (activeRoute) { a.href = `poster/?r=${activeRoute.id}&lang=${L}`; a.textContent = UI.mkRoute[lang]; a.style.display = 'block'; }
+  else if (fav.length) { a.href = `poster/?lang=${L}&fav=${fav.map(encodeURIComponent).join(',')}`; a.textContent = fmt(UI.mkFav[lang], {n:fav.length}); a.style.display = 'block'; }
+  else a.style.display = 'none'; }
+function drawTabs(){ drawMk(); document.querySelectorAll('#tabs button').forEach((b, i) => b.textContent = UI.tabs[lang][i] + (b.dataset.tab === 'fav' && fav.length ? ` (${fav.length})` : '')); }
 const km = (a, b) => 6371 * Math.hypot((a[0]-b[0]) * Math.PI/180, (a[1]-b[1]) * Math.PI/180 * Math.cos(a[0] * Math.PI/180));
 function nearestOrder(list, start){
   const rest = list.slice(), out = [];
@@ -329,7 +338,7 @@ function drawRoutes(){
     const r = activeRoute, list = r.idx.map(i => pts[i]), links = navLinks(list);
     el.innerHTML = `<div class="btns"><button id="routeExit">${UI.routeExit[lang]}</button></div><b>${esc(r.t[lang])}</b><p class="sub">${esc(r.d[lang])}</p>
       <ul class="list">${r.idx.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}</span></li>`).join('')}</ul>
-      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}<a href="poster/?r=${r.id}&lang=${['zh','ja','en'][lang]}">${UI.poster[lang]}</a></div>`;
+      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}</div><div class="btns"><a class="poster" href="poster/?r=${r.id}&lang=${['zh','ja','en'][lang]}">${UI.poster[lang]}</a></div>`;
     el.querySelectorAll('li').forEach(li => li.onclick = () => go(+li.dataset.i));
     document.getElementById('routeExit').onclick = () => showRoute(null);
     return;
@@ -338,7 +347,7 @@ function drawRoutes(){
   el.querySelectorAll('li').forEach(li => li.onclick = () => showRoute(routes[+li.dataset.r]));
 }
 function showRoute(r){
-  activeRoute = r;
+  activeRoute = r; setTimeout(drawMk);
   const coords = r ? r.idx.map(i => [pts[i].p[1], pts[i].p[0]]) : [];
   map.getSource('route').setData({type:'FeatureCollection', features: r ? [{type:'Feature', geometry:{type:'LineString', coordinates:coords}, properties:{}},
     ...coords.map((c, n) => ({type:'Feature', geometry:{type:'Point', coordinates:c}, properties:{n:String(n+1)}}))] : []});

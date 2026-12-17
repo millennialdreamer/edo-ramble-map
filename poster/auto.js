@@ -275,9 +275,12 @@ function L_medal(c,d,G,I,p,o){c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);const im=I.
 
 // ===== 11. 主流程 =====
 (async()=>{try{
+ const say=t=>{const m=document.getElementById('msg');if(m)m.textContent=t;};const V=+(QS.get('v')||0);
+ say(TL('正在读景点资料……','スポット情報を読み込み中…','Reading your spots…'));
  const {sel,dropped}=await prepare();if(!sel.length)throw new Error('nothing');
  sel.forEach((s,i)=>{s.no=i+1;const nm=s.name;{const lim=LANG==='en'?28:12;let t=nm.replace(/\s*[（(].*$/,'');if(t.length>lim){t=LANG==='en'?t.slice(0,lim).replace(/\s+\S*$/,'')+'…':t.slice(0,lim-1)+'…';}s.short=t;}});
  const th=theme(sel),sp=space(sel),h=hash(sel.map(s=>s.key).join('|'));
+ say(TL('正在算步行路线……','徒歩ルートを計算中…','Working out the walking route…'));
  const wl=await walkLine(sp.main);const d={stops:sp.main,out:sp.out,all:sel,walk:wl.walk,real:wl.real,km:wl.km+(sp.out.length?0:0),th,loop:sp.loop,dropped};
  {const pts=d.walk.concat(d.stops.map(s=>s.p));const cx=(Math.min(...pts.map(q=>q[0]))+Math.max(...pts.map(q=>q[0])))/2,cy=(Math.min(...pts.map(q=>q[1]))+Math.max(...pts.map(q=>q[1])))/2;const ex=n1=>[[cx-n1*1.1,cy-n1*.9],[cx+n1*1.1,cy+n1*.9]];d.view=pts.concat(ex(sel.length===1?.0035:.0028));}
  d.title=titleOf(sp.main.length?sp.main:sel);d.url=location.origin+'/edo-ramble-map/?lang='+LANG+'#fav='+sel.map(s=>encodeURIComponent(s.key)).join(',');
@@ -300,18 +303,20 @@ function L_medal(c,d,G,I,p,o){c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);const im=I.
   if(n>=7||sp.span>4||th.mode==='mixed'||th.main==='nature')E.unshift('map');
   if(!E.length)E=['fuse'];}
  let L;
+ say(TL('正在取这一带的地图……','この辺りの地図を取得中…','Fetching the map of this area…'));
  const G=await tiles(d,sp.span,true);
+ say(TL('正在画海报……','ポスターを描いています…','Drawing your poster…'));
  {const pt=placeTitle(sp.main.length?sp.main:sel,G);if(pt)d.title=pt;}
  // 高楼区：立体地图（参照丸の内那张）
  if(G.bld.length>200&&n>1&&sp.span<2.2){let nb=0,tall=0;G.bld.forEach((b,i)=>{const q=b[0];if(sp.main.some(s=>Math.abs(s.p[0]-q[0])<.004&&Math.abs(s.p[1]-q[1])<.0032)){nb++;if(G.ht[i]>=45)tall++;}});if(nb>50&&tall/nb>=.12&&tall>=15)E.unshift('iso');d.tallRatio=nb?tall/nb:0;}
- L=E[0]==="iso"||E[0]==="map"&&(n>=7||sp.span>4)?E[0]:E[(h>>>3)%E.length];
+ L=E[0]==="iso"||E[0]==="map"&&(n>=7||sp.span>4)?E[0]:E[((h>>>3)+V)%E.length];
  // 招牌画法：按主题和地形自动挑
  const dev={};const tot=sel.reduce((a,s)=>a+s.score,0),top=Math.max(...sp.main.map(s=>s.score));
  if(th.sub.slope>.2||th.main==='nature'){d.contour=await contours(d.view);if(d.contour&&d.contour.range>=8)dev.contour=true;}
  if(th.sub.water>.5&&!dev.contour&&G.ww.length+G.water.length>3)dev.river=true;
  if(G.tram.length)dev.tram=true;
  if(!dev.contour&&sp.main.length>=3&&top/tot>=.35&&sp.span<3)dev.rings=true;
- const p=palette(th,I.hero);const o={side:h&1,rstyle:(h>>1)%3,dev};
+ const p=palette(th,I.hero);const o={side:(h+V)&1,rstyle:((h>>1)+V)%3,dev};
  const ALL=JSON.stringify(d.title)+sel.map(s=>s.short+s.name+(s.same||'')).join('')+stats(d).join('')+'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZōūĀĒĪŌŪāēī–·—:,（）()照片写真城市漫游街歩き我的路线マイルート已停开公開終了艺术人文历史自然庭园アート歴史文化庭園処か所无料免费公里分钟徒歩約步行';
  await Promise.all([['900',F.old],['400',F.serif],['700',F.serif],['500',F.sans],['400',F.sans],['600',F.ar],['700',F.ar],['900',F.zen],['700',F.zen],['500',F.zen]].map(([w,f])=>Promise.race([document.fonts.load(`${w} 40px ${f}`,ALL),new Promise(r=>setTimeout(r,2500))])));
  const cv=document.getElementById('out');cv.width=1080;cv.height=1440;const c=cv.getContext('2d');
@@ -323,6 +328,7 @@ function L_medal(c,d,G,I,p,o){c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);const im=I.
  [['back',TL('← 回地图','← 地図へ戻る','← Back to map')],['save',TL('保存海报','ポスターを保存','Save poster')],['tip0',TL('手机上也可以长按图片保存','スマホでは画像を長押しして保存できます','On a phone you can also long-press the image to save')],['tip',TL('海报在你的浏览器里现画，不上传任何东西。','ポスターはこのブラウザの中で描いています。何も送信しません。','This poster is drawn right here in your browser. Nothing is uploaded.')]].forEach(([id,t])=>document.getElementById(id).textContent=t);
  document.getElementById('back').href='../?lang='+LANG+'#fav='+sel.map(s=>encodeURIComponent(s.key)).join(',');
  if(dropped)document.getElementById('tip').textContent+=TL(`　选了 ${n+dropped} 处，海报只放分量最重的 12 处。`,`　${n+dropped} か所のうち、重要な 12 か所だけ載せています。`,` You picked ${n+dropped}; the poster shows the 12 most notable.`);
+ {const nb=document.createElement('a');nb.id='again';nb.textContent=TL('换一种排法','別のレイアウト','Try another layout');const q=location.search.replace(/([?&])v=\d+&?/,'$1').replace(/[?&]$/,'');nb.href=location.pathname+q+(q?'&':'?')+'v='+(V+1);document.getElementById('save').after(nb);}
  const btn=document.getElementById('save');btn.disabled=false;btn.onclick=()=>cv.toBlob(async b=>{const f=new File([b],'edo-ramble-my-walk.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'EDO RAMBLE'});return;}catch(e){}}
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();},'image/png');
