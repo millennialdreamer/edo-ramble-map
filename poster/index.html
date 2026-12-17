@@ -14,7 +14,11 @@
 <div id="routes"></div><div id="wrap"><div id="msg">正在你的手机上画这张海报……</div><img id="img" alt=""><div id="tip">海报在你的浏览器里现画，不上传任何东西。</div></div><canvas id="out"></canvas>
 <script>
 // 主题地图海报：地图用真实地理数据现画（不截底图），照片整张原样放。?r=路线id
-const RID=new URLSearchParams(location.search).get('r')||'yanaka';
+const QS=new URLSearchParams(location.search),RID=QS.get('r')||'yanaka';const NAVL=(navigator.language||'').toLowerCase();const LANG=['zh','ja','en'].includes(QS.get('lang'))?QS.get('lang'):NAVL.startsWith('zh')?'zh':NAVL.startsWith('ja')?'ja':'en';
+const TL=(zh,ja,en)=>({zh,ja,en})[LANG];
+const statText=d=>TL(`${d.km} 公里　步行约 ${d.min} 分钟　${d.stops.length} 站`,`${d.km} km　徒歩約 ${d.min} 分　${d.stops.length} か所`,`${d.km} km · ${d.min} min walk · ${d.stops.length} stops`);
+const CAP={yanaka:['根津神社 乙女稻荷的千本鸟居','根津神社 乙女稲荷の千本鳥居','Torii tunnel at Nezu Shrine'],roppongi:['国立新美术馆','国立新美術館','The National Art Center, Tokyo'],nihonbashi:['日本桥川游船码头','日本橋川の船着場','Boat pier on the Nihonbashi River'],kagurazaka:['神乐坂的石阶小巷','神楽坂の石段の路地','Stone-stepped lane in Kagurazaka'],ryogoku:['两国国技馆、墨田北斋美术馆','両国国技館・すみだ北斎美術館','Ryogoku Kokugikan · Sumida Hokusai Museum'],ueno:['东京国立博物馆','東京国立博物館','Tokyo National Museum'],asakusa:['浅草寺宝藏门','浅草寺 宝蔵門','Hōzōmon Gate, Sensō-ji'],kiyosumi:['清澄庭园','清澄庭園','Kiyosumi Gardens'],zoshigaya:['自由学园明日馆','自由学園明日館','Jiyu Gakuen Myonichikan']};
+const capOf=()=>TL('照片：','写真：','Photo: ')+(CAP[RID]||['','',''])[{zh:0,ja:1,en:2}[LANG]];
 const F={old:'"Zen Old Mincho","Noto Serif SC"',zen:'"Zen Kaku Gothic New","Noto Sans SC"',toku:'"Kaisei Tokumin","Noto Serif SC"',mincho:'"Shippori Mincho B1","Noto Serif SC"',serif:'"Noto Serif SC"',sans:'"Noto Sans SC"',ar:'"Archivo","Noto Sans SC"'};
 const KN=['一','二','三','四','五','六','七','八'];
 const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
@@ -73,7 +77,7 @@ function enName(d){return d.en.replace(/ & /g,' · ').replace(/:.*$/,'');}
 function stopLine(d,sep='　·　'){return d.stops.map((s,i)=>`${i+1} ${s.n}`).join(sep);}
 function textBlock(c,d,x,y,ink,acc,jt,opts={}){c.save();c.textAlign=opts.align||'left';c.textBaseline='alphabetic';c.fillStyle=ink;c.font=`900 ${opts.size||124}px ${F.old}`;c.fillText(jt,x,y);
  c.font=`600 24px ${F.ar}`;c.fillStyle=acc;c.fillText(enName(d).toUpperCase(),x,y+50);c.fillStyle=ink;c.globalAlpha=.6;c.font=`400 20px ${F.ar}`;c.fillText(coord(d),x+(opts.align==='center'?0:0),y+82);c.globalAlpha=1;
- c.font=`500 24px ${F.sans}`;c.fillText(`${d.km} 公里　步行约 ${d.min} 分钟　${d.stops.length} 站`,x,y+128);c.globalAlpha=.8;c.font=`400 20px ${F.serif}`;
+ c.font=`500 24px ${F.sans}`;c.fillText(statText(d),x,y+128);c.globalAlpha=.8;c.font=`400 20px ${F.serif}`;
  const line=stopLine(d);if(c.measureText(line).width>Wd-2*MG){const h=Math.ceil(d.stops.length/2);c.fillText(d.stops.slice(0,h).map((s,i)=>`${i+1} ${s.n}`).join('　·　'),x,y+166);c.fillText(d.stops.slice(h).map((s,i)=>`${i+1+h} ${s.n}`).join('　·　'),x,y+196);}else c.fillText(line,x,y+166);c.restore();}
 function streets(c,P,G,col,a=1){c.save();c.globalAlpha=a;strokeAll(c,P,G.road.foot,col,.6);c.globalAlpha=a*1;strokeAll(c,P,G.road.minor,col,1.2);strokeAll(c,P,G.road.major,col,2.6);c.restore();}
 function stopsOnMap(c,P,d,R,acc,bg,ink,used=[]){d.stops.forEach((s,i)=>{const q=P(s.p);c.fillStyle=acc;c.beginPath();c.arc(q[0],q[1],14,0,7);c.fill();c.strokeStyle=bg;c.lineWidth=3;c.stroke();c.fillStyle=bg;c.font=`700 16px ${F.ar}`;c.textAlign='center';c.textBaseline='middle';c.fillText(i+1,q[0],q[1]+1);
@@ -96,7 +100,7 @@ function marunouchi(c,d,G,I){const BG='#0f1a2a',CR='#efe8da',BR='#e0603f';c.fill
   c.fillStyle=b.hot?BR:'#4a5f7b';c.beginPath();b.base.forEach((q,i)=>i?c.lineTo(q[0],q[1]-b.h):c.moveTo(q[0],q[1]-b.h));c.closePath();c.fill();});c.restore();
  const used=[];d.stops.forEach((s,i)=>{const q=Q(s.p);c.font=`700 20px ${F.zen}`;const tx=`${i+1}  ${s.n}`,w=c.measureText(tx).width+18,h=32;const [x0,y0]=placeLabel([q[0],q[1]-80],w,h,[0,0,Wd,1040],used,4);
   c.strokeStyle=CR;c.lineWidth=1;c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(x0+w/2,y0+h);c.stroke();c.fillStyle=CR;c.beginPath();c.arc(q[0],q[1],4,0,7);c.fill();c.fillStyle=BG;c.fillRect(x0,y0,w,h);c.strokeStyle=CR;c.strokeRect(x0,y0,w,h);c.fillStyle=CR;c.textAlign='left';c.textBaseline='middle';c.fillText(tx,x0+9,y0+h/2+1);});
- textBlock(c,d,MG,1190,CR,BR,'丸の内');footer(c,d,CR);}
+ textBlock(c,d,MG,1140,CR,BR,'丸の内');footer(c,d,CR);}
 
 
 // ===== 第九版：地图与照片结合，配色取自所选照片 =====
@@ -113,7 +117,7 @@ function mapLayer(c,d,G,R,p,o){c.save();c.beginPath();c.rect(...R);c.clip();c.fi
  stopsOnMap(c,P,d,R,p.acc,p.bg,p.ink,o.used||[]);c.restore();return P;}
 function info(c,d,x,y,p,jt,size=110,maxW=Wd-2*MG){c.save();c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=p.ink;let s=size;do{c.font=`900 ${s}px ${F.old}`;s-=4;}while(c.measureText(jt).width>maxW&&s>50);c.fillText(jt,x,y);
  c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),x,y+44);c.fillStyle=p.sub;c.font=`400 18px ${F.ar}`;c.fillText(coord(d),x,y+72);
- c.fillStyle=p.ink;c.font=`500 23px ${F.sans}`;c.fillText(`${d.km} 公里　步行约 ${d.min} 分钟　${d.stops.length} 站`,x,y+114);
+ c.fillStyle=p.ink;c.font=`500 23px ${F.sans}`;c.fillText(statText(d),x,y+114);
  c.font=`400 19px ${F.serif}`;c.fillStyle=p.sub;let line='',yy=y+150;d.stops.forEach((st,i)=>{const t=`${i+1} ${st.n}`+(i<d.stops.length-1?'　·　':'');if(c.measureText(line+t).width>maxW){c.fillText(line,x,yy);line='';yy+=28;}line+=t;});c.fillText(line,x,yy);c.restore();return yy;}
 function frame(c,im,x,y,w,h,p,b=10){c.fillStyle=p.bg;c.fillRect(x-b,y-b,w+2*b,h+2*b);c.drawImage(im,x,y,w,h);}
 // A：地图为主 + 一张照片压在地图下沿（融合）
@@ -121,21 +125,21 @@ function layoutA(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillSt
  const pw=o.pw||560,ph=pw*im.height/im.width,px=o.side==='right'?Wd-MG-pw:MG,py=MH-130;
  mapLayer(c,d,G,[0,0,Wd,MH],p,{...o,used:[[px-10,py-10,pw+20,ph+20]]});frame(c,im,px,py,pw,ph,p,12);
  const tx=o.side==='right'?MG:px+pw+44,tw=Wd-MG-tx-(o.side==='right'?pw+44:0);info(c,d,tx,MH+96,p,o.jt,o.size||104,o.side==='right'?Wd-2*MG-pw-44:Wd-MG-tx);
- c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：'+o.cap,px,py+ph+34);footer(c,d,p.ink);}
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText(capOf(),px,py+ph+34);footer(c,d,p.ink);}
 // B：照片为主 + 下方真实地图，第二张照片压在地图上（融合）
 function layoutB(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
  const ph0=Math.min(640,Wd*im.height/im.width),pw=ph0*im.width/im.height,pt=pw<Wd-2?MG/2:0;c.drawImage(im,(Wd-pw)/2,pt,pw,ph0);const ph=pt+ph0;const ty=ph+128;const end=info(c,d,MG,ty,p,o.jt,o.size||108,o.im2?Wd-2*MG:Wd-2*MG);
  const R=[MG,end+36,Wd-2*MG,FOOT-24-(end+36)];let used=[];if(o.im2){const i2=I['f:'+o.im2];const w2=o.w2||300,h2=w2*i2.height/i2.width;used=[[R[0]+R[2]-w2-12,R[1]+R[3]-h2-12,w2+24,h2+24]];}
  mapLayer(c,d,G,R,p,{...o,used,pad:o.pad||.1});c.strokeStyle=p.ink;c.globalAlpha=.4;c.lineWidth=1;c.strokeRect(...R);c.globalAlpha=1;
  if(o.im2){const i2=I['f:'+o.im2];const w2=o.w2||300,h2=w2*i2.height/i2.width;frame(c,i2,R[0]+R[2]-w2,R[1]+R[3]-h2,w2,h2,p,10);}
- c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='right';c.fillText('照片：'+o.cap,Wd-MG,ph+34);footer(c,d,p.ink);}
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='right';c.fillText(capOf(),Wd-MG,ph+34);footer(c,d,p.ink);}
 // C：竖排大字 + 照片 + 地图（浅草）
 function layoutC(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
  const pw=Wd-MG-250,ph=pw*im.height/im.width;c.drawImage(im,Wd-MG-pw,MG,pw,ph);c.fillStyle=p.ink;c.font=`900 200px ${F.old}`;c.textAlign='center';c.textBaseline='top';vtext(c,o.jt,MG+96,MG-8,200,1.0);
  const R=[Wd-MG-pw,MG+ph+24,pw,FOOT-24-(MG+ph+24)];const i2=I['f:'+o.im2],w2=260,h2=w2*i2.height/i2.width;mapLayer(c,d,G,R,p,{...o,pad:.08,used:[[R[0]-10,R[1]+R[2]*0-10,w2+20,h2+20]]});
  frame(c,i2,R[0],R[1],w2,h2,p,10);c.save();c.textAlign='left';c.textBaseline='alphabetic';c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),MG,MG+470);c.fillStyle=p.sub;c.font=`400 17px ${F.ar}`;c.fillText(d.km+' km',MG,MG+500);c.fillText(d.min+' min',MG,MG+524);
- c.fillStyle=p.ink;c.font=`400 20px ${F.serif}`;d.stops.forEach((s,i)=>c.fillText(`${i+1}　${s.n}`,MG,MG+580+i*36));c.restore();
- c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：'+o.cap,Wd-MG-pw,MG+ph+16);footer(c,d,p.ink);}
+ c.fillStyle=p.ink;d.stops.forEach((s,i)=>{const tx=`${i+1}　${s.n}`;let fs=20;do{c.font=`400 ${fs}px ${F.serif}`;fs--;}while(c.measureText(tx).width>Wd-MG-pw-MG-12&&fs>16);c.fillText(tx,MG,MG+580+i*36);});c.restore();
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText(capOf(),Wd-MG-pw,MG+ph+16);footer(c,d,p.ink);}
 
 const PK={};
 function yanaka(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.yanaka[0][0],mode:'light',jt:'谷中・根津',side:'left',cap:'根津神社 乙女稻荷的千本鸟居',pad:.2,
@@ -151,20 +155,22 @@ function ryogoku(c,d,G,I,X){const im=I['f:'+PK.ryogoku[0][0]],p=pal(im,'dark');c
  const pw=Wd,ph=pw*im.height/im.width;c.drawImage(im,0,0,pw,ph);const cx=Wd-MG-250,cy=ph+40,R=230;
  c.save();c.beginPath();c.arc(cx,cy,R,0,7);c.clip();const pp={...p,bg:'#d8c39b',ink:'#2a1c13',street:'#6b5233',streetA:.5,water:'#5c7f99',park:'#b5b98d',acc:'#b8392d'};mapLayer(c,d,G,[cx-R,cy-R,2*R,2*R],pp,{pad:.06});c.restore();
  c.strokeStyle='#b99a5f';c.lineWidth=20;c.beginPath();c.arc(cx,cy,R+10,0,7);c.stroke();c.strokeStyle='#7d6238';c.lineWidth=1.3;for(let a=0;a<64;a++){const t=a/64*6.283;c.beginPath();c.moveTo(cx+Math.cos(t)*(R+1),cy+Math.sin(t)*(R+1));c.lineTo(cx+Math.cos(t)*(R+20),cy+Math.sin(t)*(R+20));c.stroke();}
- info(c,d,MG,ph+150,p,'両国',120,cx-R-MG-60);const i2=I['f:'+PK.ryogoku[1][0]],w2=420,h2=w2*i2.height/i2.width;c.drawImage(i2,MG,FOOT-40-h2,w2,h2);c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：两国国技馆、墨田北斋美术馆',MG+w2+20,FOOT-44);footer(c,d,p.ink);}
+ info(c,d,MG,ph+150,p,'両国',120,cx-R-MG-60);const i2=I['f:'+PK.ryogoku[1][0]],w2=420,h2=w2*i2.height/i2.width;c.drawImage(i2,MG,FOOT-40-h2,w2,h2);c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText(capOf(),MG+w2+20,FOOT-44);footer(c,d,p.ink);}
 function ueno(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.ueno[0][0],mode:'light',jt:'上野',cap:'东京国立博物馆',im2:PK.ueno[1][0],w2:300,
  over:(c,P,p)=>{Object.values(G.stopfp).forEach(poly=>{path(c,P,poly);c.fillStyle=p.ink;c.globalAlpha=.85;c.fill();c.globalAlpha=1;});}});}
 function asakusa(c,d,G,I,X){layoutC(c,d,G,I,X,{photo:PK.asakusa[0][0],im2:PK.asakusa[1][0],mode:'dark',jt:'浅草',cap:'浅草寺宝藏门',under:(c,P,p)=>{c.globalAlpha=.3;fillAll(c,P,G.rel,p.acc);c.globalAlpha=1;}});}
 function kiyosumi(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.kiyosumi[0][0],mode:'dark',jt:'清澄白河',cap:'清澄庭园',im2:PK.kiyosumi[1][0],w2:320});}
 function zoshigaya(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.zoshigaya[0][0],mode:'light',jt:'雑司が谷・目白',size:96,cap:'自由学园明日馆',im2:PK.zoshigaya[1][0],w2:280,over:(c,P,p)=>{strokeAll(c,P,G.tram,'#e0507a',7);}});}
 const T={yanaka,roppongi,kiyosumi,marunouchi,kagurazaka,ryogoku,nihonbashi,ueno,asakusa,zoshigaya};
-(async()=>{const P=await (await fetch('data/posters.json')).json(),d=P.find(x=>x.id===RID);document.getElementById('back').href='../#route='+RID;document.getElementById('routes').innerHTML=P.map(x=>`<a href="?r=${x.id}" class="${x.id===RID?'on':''}">${x.title}</a>`).join('');const G=await (await fetch('data/geo/'+RID+'.min.json')).json();const X={};if(RID==='kagurazaka')X.contour=await (await fetch('data/geo/kagurazaka.contour.json')).json();
- const ALL=JSON.stringify(d).replace(/[\x00-\x7f]/g,'')+'照片根津神社乙女稻荷的千本鸟居国立新美术馆日本桥川游船码头神乐坂石阶小巷两国国技馆墨田北斋美术馆东京博物馆浅草寺宝藏门清澄庭园自由学园明日馆谷中・根津雑司が谷両国丸の内日本橋神楽坂六本木上野浅草清澄白河°NE公里分钟站江戸散歩扫码看完整路线和每站导览六本木アート・トライアングル下町と寺町深川の庭園と現代美術隅田川和小名木川交汇处坂道、石板小巷和神社楼高按数据红色地形国土地理院四角挂青赤白黑四房东西两边是这条的六站五街道的起点，圈是离道路元标距离照片日本桥川游船六座美术馆与博物馆半日黑色块要进馆上野公园里按顺序走一圈约不含看展浅草寺本堂鬼子母神和洋馆沿都电荒川线走东京樱花电车步行皇居东御苑与红砖街清澄庭园朱＝寺社绿林木墓地黄道点线散步路线建筑艺术三角丸の内皇居東御苑と赤煉瓦神楽坂坂と石畳と神社両国相撲と北斎東西日本橋国道路元標五街道的起点圈是离距江户商都上野美術館と博物館の半日黑色块是这条线要进馆浅草寺と隅田川雑司が谷目白粉色都电荒川樱花电车黑步行楼高等每米一条粗低最为红在中图例朱寺社绿林木墓地黄道灰町屋点线散步路线公里步行约分钟处黑色是建筑红这条要进的座三角连起国立新美术馆得利森隅田川和小名木在交汇沿着水走项目东京图名尺度全程照片清澄白河艺术ROPPONGIKMINEDORAMBLENo.0123456789';
+(async()=>{const P=await (await fetch('data/posters.json')).json(),d=P.find(x=>x.id===RID);d.stops.forEach(s=>{if(LANG!=='zh')s.n=s[LANG]||s.n;});d.url='https://millennialdreamer.github.io/edo-ramble-map/?lang='+LANG+'#route='+d.id;document.documentElement.lang=LANG==='zh'?'zh-CN':LANG;
+ [['back',TL('← 回地图','← 地図へ戻る','← Back to map')],['save',TL('保存海报','ポスターを保存','Save poster')],['tip0',TL('手机上也可以长按图片保存','スマホでは画像を長押しして保存できます','On a phone you can also long-press the image to save it')],['msg',TL('正在你的手机上画这张海报……','このポスターをあなたの端末で描いています…','Drawing this poster on your device…')],['tip',TL('海报在你的浏览器里现画，不上传任何东西。','ポスターはブラウザ内で描かれ、何もアップロードされません。','The poster is drawn in your browser. Nothing is uploaded.')]].forEach(([id,s])=>document.getElementById(id).textContent=s);
+ const jaShort=x=>{const a=x.ja.split(' ')[0],b=a.split('・');return b.length>1&&b[1].length>4?b[0]:a;};const enTitle=x=>enName(x).toLowerCase().replace(/(^|[\s·-])(\S)/g,(m,p,c)=>p+c.toUpperCase());const chip=x=>LANG==='zh'?x.title:LANG==='ja'?jaShort(x):enTitle(x);document.getElementById('back').href='../?lang='+LANG+'#route='+RID;document.getElementById('routes').innerHTML=P.map(x=>`<a href="?r=${x.id}&lang=${LANG}" class="${x.id===RID?'on':''}">${chip(x)}</a>`).join('');const G=await (await fetch('data/geo/'+RID+'.min.json')).json();const X={};if(RID==='kagurazaka')X.contour=await (await fetch('data/geo/kagurazaka.contour.json')).json();
+ const ALL=JSON.stringify(d).replace(/[\x00-\x7f]/g,'')+'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZōūĀ–·:,'+'照片根津神社乙女稻荷的千本鸟居国立新美术馆日本桥川游船码头神乐坂石阶小巷两国国技馆墨田北斋美术馆东京博物馆浅草寺宝藏门清澄庭园自由学园明日馆谷中・根津雑司が谷両国丸の内日本橋神楽坂六本木上野浅草清澄白河°NE公里分钟站江戸散歩扫码看完整路线和每站导览六本木アート・トライアングル下町と寺町深川の庭園と現代美術隅田川和小名木川交汇处坂道、石板小巷和神社楼高按数据红色地形国土地理院四角挂青赤白黑四房东西两边是这条的六站五街道的起点，圈是离道路元标距离照片日本桥川游船六座美术馆与博物馆半日黑色块要进馆上野公园里按顺序走一圈约不含看展浅草寺本堂鬼子母神和洋馆沿都电荒川线走东京樱花电车步行皇居东御苑与红砖街清澄庭园朱＝寺社绿林木墓地黄道点线散步路线建筑艺术三角丸の内皇居東御苑と赤煉瓦神楽坂坂と石畳と神社両国相撲と北斎東西日本橋国道路元標五街道的起点圈是离距江户商都上野美術館と博物館の半日黑色块是这条线要进馆浅草寺と隅田川雑司が谷目白粉色都电荒川樱花电车黑步行楼高等每米一条粗低最为红在中图例朱寺社绿林木墓地黄道灰町屋点线散步路线公里步行约分钟处黑色是建筑红这条要进的座三角连起国立新美术馆得利森隅田川和小名木在交汇沿着水走项目东京图名尺度全程照片清澄白河艺术ROPPONGIKMINEDORAMBLENo.0123456789';
  await Promise.all([['800',F.mincho],['500',F.mincho],['400',F.serif],['900',F.serif],['400',F.sans],['500',F.sans],['900',F.sans],['800',F.ar],['600',F.ar],['900',F.old],['700',F.old],['900',F.zen],['500',F.zen],['700',F.zen],['700',F.serif],['400',F.serif],['600',F.ar],['700',F.ar]].map(([w,f])=>document.fonts.load(`${w} 40px ${f.split(',')[0]}`,ALL)));await document.fonts.ready;
  const PKJ=await (await fetch('data/picks.json')).json();Object.assign(PK,PKJ);const I={hero:await loadImg('img/'+d.hero.f)};if(PK[RID])for(const [f] of PK[RID])I['f:'+f]=await loadImg('img/'+f);await Promise.all(d.stops.map(async s=>{if(s.img)I[s.id]=await loadImg('img/'+s.img);}));
- const o=document.getElementById('out');o.width=1080;o.height=1440;T[RID](o.getContext('2d'),d,G,I,X);document.title=d.title+' 散步海报 · EDO RAMBLE';document.body.dataset.done='1';
+ const o=document.getElementById('out');o.width=1080;o.height=1440;T[RID](o.getContext('2d'),d,G,I,X);document.title=TL(d.title+' 散步海报',jaShort(d)+' 散歩ポスター',enTitle(d)+' walk poster')+' · EDO RAMBLE';document.body.dataset.done='1';
  const url=o.toDataURL('image/png');const img=document.getElementById('img');img.src=url;img.alt=d.title+' 散步海报';document.getElementById('msg').style.display='none';
  const btn=document.getElementById('save');btn.disabled=false;btn.onclick=()=>o.toBlob(async b=>{const f=new File([b],'edo-ramble-'+d.id+'.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'EDO RAMBLE '+d.title});return;}catch(e){}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();},'image/png');})().catch(e=>{document.title='err '+e.message;console.error(e);document.getElementById('msg').textContent='这张海报没画出来，请刷新再试一次。';});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();},'image/png');})().catch(e=>{document.title='err '+e.message;console.error(e);document.getElementById('msg').textContent=TL('这张海报没画出来，请刷新再试一次。','ポスターを描けませんでした。再読み込みしてください。','The poster could not be drawn. Please reload and try again.');});
 </script></body></html>
