@@ -1,0 +1,170 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;800&family=Zen+Old+Mincho:wght@700;900&family=Zen+Kaku+Gothic+New:wght@500;900&family=Kaisei+Tokumin:wght@800&family=Noto+Serif+SC:wght@400;600;900&family=Noto+Sans+SC:wght@400;500;700;900&family=Archivo:wght@400;600;800&display=block" rel="stylesheet">
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>EDO RAMBLE 路线海报</title>
+<meta name="description" content="把 EDO RAMBLE 东京散步路线做成一张海报，在你的手机上直接生成，可保存、可分享。">
+<style>body{margin:0;background:#1b1b1b;color:#eee;font:15px/1.5 -apple-system,"Hiragino Sans","Noto Sans SC",sans-serif}
+#bar{position:sticky;top:0;z-index:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#1b1b1b;border-bottom:1px solid #333}
+#bar a,#bar button{color:#eee;background:#2c2c2c;border:1px solid #444;border-radius:6px;padding:8px 12px;font:inherit;text-decoration:none;cursor:pointer}
+#bar button.main{background:#c23b26;border-color:#c23b26;color:#fff}
+#routes{display:flex;gap:6px;overflow-x:auto;padding:10px 14px}#routes a{flex:none;color:#bbb;border:1px solid #444;border-radius:16px;padding:4px 12px;text-decoration:none}#routes a.on{color:#fff;border-color:#eee}
+#wrap{padding:6px 14px 30px;text-align:center}#out{display:none}#img{max-width:min(100%,560px);height:auto;box-shadow:0 0 0 1px #333}
+#msg{padding:30px;color:#aaa}#tip{color:#888;font-size:13px;margin-top:8px}</style></head><body>
+<div id="bar"><a id="back" href="../">← 回地图</a><button class="main" id="save" disabled>保存海报</button><span id="tip0" style="color:#888;font-size:13px">手机上也可以长按图片保存</span></div>
+<div id="routes"></div><div id="wrap"><div id="msg">正在你的手机上画这张海报……</div><img id="img" alt=""><div id="tip">海报在你的浏览器里现画，不上传任何东西。</div></div><canvas id="out"></canvas>
+<script>
+// 主题地图海报：地图用真实地理数据现画（不截底图），照片整张原样放。?r=路线id
+const RID=new URLSearchParams(location.search).get('r')||'yanaka';
+const F={old:'"Zen Old Mincho","Noto Serif SC"',zen:'"Zen Kaku Gothic New","Noto Sans SC"',toku:'"Kaisei Tokumin","Noto Serif SC"',mincho:'"Shippori Mincho B1","Noto Serif SC"',serif:'"Noto Serif SC"',sans:'"Noto Sans SC"',ar:'"Archivo","Noto Sans SC"'};
+const KN=['一','二','三','四','五','六','七','八'];
+const loadImg=src=>new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
+const mx=l=>(l+180)/360,my=b=>{const s=Math.sin(b*Math.PI/180);return .5-Math.log((1+s)/(1-s))/(4*Math.PI);};
+function proj(d,G,X,Y,W,H,pad=.12,rot=0){const pts=d.walk.concat(d.stops.map(s=>s.p));let x0=1,x1=0,y0=1,y1=0;pts.forEach(p=>{const a=mx(p[0]),b=my(p[1]);x0=Math.min(x0,a);x1=Math.max(x1,a);y0=Math.min(y0,b);y1=Math.max(y1,b);});
+ const cx=(x0+x1)/2,cy=(y0+y1)/2,s=Math.min(W/((x1-x0)*(1+2*pad)),H/((y1-y0)*(1+2*pad)));const c=Math.cos(rot),sn=Math.sin(rot);
+ const f=p=>{let x=(mx(p[0])-cx)*s,y=(my(p[1])-cy)*s;return[X+W/2+x*c-y*sn,Y+H/2+x*sn+y*c];};f.mpp=40075016*Math.cos((pts[0][1])*Math.PI/180)/s;return f;}
+function path(c,P,poly,close=true){c.beginPath();poly.forEach((p,i)=>{const q=P(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});if(close)c.closePath();}
+function fillAll(c,P,arr,col){c.fillStyle=col;c.beginPath();arr.forEach(poly=>{poly.forEach((p,i)=>{const q=P(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.closePath();});c.fill('evenodd');}
+function strokeAll(c,P,arr,col,w,cap='round'){c.strokeStyle=col;c.lineWidth=w;c.lineCap=cap;c.lineJoin='round';c.beginPath();arr.forEach(l=>l.forEach((p,i)=>{const q=P(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);}));c.stroke();}
+function qr(c,url,x,y,size,fg,bg){const q=qrcode(0,'M');q.addData(url);q.make();const n=q.getModuleCount(),m=size/(n+2);if(bg){c.fillStyle=bg;c.fillRect(x,y,size,size);}c.fillStyle=fg;for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c.fillRect(x+(k+1)*m,y+(r+1)*m,m+.4,m+.4);}
+function wrap(c,txt,x,y,maxW,lh){let line='',yy=y;for(const ch of txt){if(c.measureText(line+ch).width>maxW){c.fillText(line,x,yy);line=ch;yy+=lh;}else line+=ch;}c.fillText(line,x,yy);return yy;}
+// 照片整张不裁：一行按同高排开
+function photoRow(c,imgs,X,Y,W,gap,maxH){const r=imgs.map(i=>i.width/i.height),h=Math.min(maxH,(W-gap*(imgs.length-1))/r.reduce((a,b)=>a+b,0));let x=X+(W-(h*r.reduce((a,b)=>a+b,0)+gap*(imgs.length-1)))/2;
+ const boxes=[];imgs.forEach((im,i)=>{const w=h*r[i];c.drawImage(im,x,Y,w,h);boxes.push([x,Y,w,h]);x+=w+gap;});return boxes;}
+function placeLabel(q,w,h,rect,used,gap=16){const C=[[q[0]+gap,q[1]-h/2],[q[0]-gap-w,q[1]-h/2],[q[0]-w/2,q[1]-gap-h],[q[0]-w/2,q[1]+gap],[q[0]+gap,q[1]-h-gap],[q[0]-gap-w,q[1]+gap],[q[0]+gap,q[1]+gap],[q[0]-gap-w,q[1]-h-gap]];
+ for(const [x,y] of C){if(x<rect[0]+8||y<rect[1]+8||x+w>rect[0]+rect[2]-8||y+h>rect[1]+rect[3]-8)continue;if(used.some(u=>x<u[0]+u[2]+6&&x+w>u[0]-6&&y<u[1]+u[3]+6&&y+h>u[1]-6))continue;used.push([x,y,w,h]);return[x,y];}
+ const x=Math.min(Math.max(q[0]+gap,rect[0]+8),rect[0]+rect[2]-w-8),y=Math.min(Math.max(q[1]-h/2,rect[1]+8),rect[1]+rect[3]-h-8);used.push([x,y,w,h]);return[x,y];}
+function vtext(c,s,x,y,size,gap=1.06){[...s].forEach((ch,i)=>c.fillText(ch,x,y+i*size*gap));}
+
+
+function frameImg(c,im,x,y,w,cap1,cap2,border='#fffaf0',ink='#1f1b16'){const h=w*im.height/im.width,ch=cap2?58:34;c.fillStyle=border;c.fillRect(x-8,y-8,w+16,h+16+ch);c.strokeStyle=ink;c.lineWidth=1.5;c.strokeRect(x-8,y-8,w+16,h+16+ch);c.drawImage(im,x,y,w,h);
+ c.fillStyle=ink;c.textAlign='left';c.textBaseline='top';c.font=`800 21px ${F.mincho}`;c.fillText(cap1,x,y+h+8);if(cap2){c.font=`400 17px ${F.serif}`;c.fillStyle='#5a4e3e';c.fillText(cap2,x,y+h+34);}return[x-8,y-8,w+16,h+16+ch];}
+// 放图框：在站点周围找空位，避开题签、已放的图框、路线
+function placeBox(q,w,h,rect,used,route,gap=40){let best=null;for(let a=0;a<16;a++)for(const dist of[gap,gap+60,gap+140,gap+240]){const ang=a/16*6.283;const x=q[0]+Math.cos(ang)*(dist+w/2)-w/2,y=q[1]+Math.sin(ang)*(dist+h/2)-h/2;
+  if(x<rect[0]+20||y<rect[1]+20||x+w>rect[0]+rect[2]-20||y+h>rect[1]+rect[3]-20)continue;if(used.some(u=>x<u[0]+u[2]+14&&x+w>u[0]-14&&y<u[1]+u[3]+14&&y+h>u[1]-14))continue;
+  let cov=0;for(const p of route)if(p[0]>x&&p[0]<x+w&&p[1]>y&&p[1]<y+h)cov++;const sc=-cov*5-dist*.05;if(!best||sc>best[0])best=[sc,x,y];}
+ const r=best?[best[1],best[2]]:[Math.max(rect[0]+20,Math.min(q[0]-w/2,rect[0]+rect[2]-w-20)),Math.max(rect[1]+20,q[1]+gap)];used.push([r[0],r[1],w,h]);return r;}
+
+function frameImg(c,im,x,y,w,cap1,cap2,border='#fffaf0',ink='#1f1b16'){const h=w*im.height/im.width,ch=cap2?58:34;c.fillStyle=border;c.fillRect(x-8,y-8,w+16,h+16+ch);c.strokeStyle=ink;c.lineWidth=1.5;c.strokeRect(x-8,y-8,w+16,h+16+ch);c.drawImage(im,x,y,w,h);
+ c.fillStyle=ink;c.textAlign='left';c.textBaseline='top';c.font=`800 21px ${F.mincho}`;c.fillText(cap1,x,y+h+8);if(cap2){c.font=`400 17px ${F.serif}`;c.fillStyle='#5a4e3e';c.fillText(cap2,x,y+h+34);}return[x-8,y-8,w+16,h+16+ch];}
+// 放图框：在站点周围找空位，避开题签、已放的图框、路线
+function placeBox(q,w,h,rect,used,route,gap=40){let best=null;for(let a=0;a<16;a++)for(const dist of[gap,gap+60,gap+140,gap+240]){const ang=a/16*6.283;const x=q[0]+Math.cos(ang)*(dist+w/2)-w/2,y=q[1]+Math.sin(ang)*(dist+h/2)-h/2;
+  if(x<rect[0]+20||y<rect[1]+20||x+w>rect[0]+rect[2]-20||y+h>rect[1]+rect[3]-20)continue;if(used.some(u=>x<u[0]+u[2]+14&&x+w>u[0]-14&&y<u[1]+u[3]+14&&y+h>u[1]-14))continue;
+  let cov=0;for(const p of route)if(p[0]>x&&p[0]<x+w&&p[1]>y&&p[1]<y+h)cov++;const sc=-cov*5-dist*.05;if(!best||sc>best[0])best=[sc,x,y];}
+ const r=best?[best[1],best[2]]:[Math.max(rect[0]+20,Math.min(q[0]-w/2,rect[0]+rect[2]-w-20)),Math.max(rect[1]+20,q[1]+gap)];used.push([r[0],r[1],w,h]);return r;}
+
+
+// ===== 共用：标题用日文原名 =====
+const jaTitle=d=>d.ja.split(/[ ・]/)[0]==='六本木アート'?'六本木':d.ja.split(' ')[0].replace(/・.*$/,m=>m);
+function jaName(d){const a=d.ja.split(' ');return a[0].split('・')[0]+(a[0].includes('・')&&a[0].split('・')[1].length<=3?'・'+a[0].split('・')[1]:'');}
+function jaSub(d){const a=d.ja.split(' ');if(a.length>1)return a.slice(1).join(' ');const b=d.ja.split('・');return b.slice(1).join('・');}
+function natural(c,im,x,y,w,h){c.drawImage(im,x,y,w,h);}
+function fitBox(im,maxW,maxH){const r=im.width/im.height;let w=maxW,h=w/r;if(h>maxH){h=maxH;w=h*r;}return[w,h];}
+// 地理到地面平面后再做轴测
+function iso(P,ang=-.6,sq=.58){const c=Math.cos(ang),s=Math.sin(ang);return(p,hh=0)=>{const q=P(p);const x=q[0]-540,y=q[1]-720;const X=x*c-y*s,Y=x*s+y*c;return[540+X,640+Y*sq-hh];};}
+
+
+// ===== 第八版：两类海报，大幅做减法 =====
+const Wd=1080,Ht=1440,MG=64,FOOT=1352;
+function footer(c,d,ink){c.save();c.strokeStyle=ink;c.globalAlpha=.5;c.lineWidth=1;c.beginPath();c.moveTo(MG,FOOT);c.lineTo(Wd-MG,FOOT);c.stroke();c.globalAlpha=1;
+ c.fillStyle=ink;c.textAlign='left';c.textBaseline='alphabetic';c.font=`700 20px ${F.ar}`;c.fillText('EDO RAMBLE',MG,FOOT+46);c.globalAlpha=.7;c.font=`500 18px ${F.zen}`;c.fillText('江戸散歩　'+d.no+' / 10',MG+150,FOOT+46);c.globalAlpha=1;
+ qr(c,d.url,Wd-MG-64,FOOT+12,64,ink,null);c.restore();}
+function coord(d){const xs=d.walk.map(p=>p[0]),ys=d.walk.map(p=>p[1]);const lo=(Math.min(...xs)+Math.max(...xs))/2,la=(Math.min(...ys)+Math.max(...ys))/2;return `${la.toFixed(4)}° N　${lo.toFixed(4)}° E`;}
+function enName(d){return d.en.replace(/ & /g,' · ').replace(/:.*$/,'');}
+function stopLine(d,sep='　·　'){return d.stops.map((s,i)=>`${i+1} ${s.n}`).join(sep);}
+function textBlock(c,d,x,y,ink,acc,jt,opts={}){c.save();c.textAlign=opts.align||'left';c.textBaseline='alphabetic';c.fillStyle=ink;c.font=`900 ${opts.size||124}px ${F.old}`;c.fillText(jt,x,y);
+ c.font=`600 24px ${F.ar}`;c.fillStyle=acc;c.fillText(enName(d).toUpperCase(),x,y+50);c.fillStyle=ink;c.globalAlpha=.6;c.font=`400 20px ${F.ar}`;c.fillText(coord(d),x+(opts.align==='center'?0:0),y+82);c.globalAlpha=1;
+ c.font=`500 24px ${F.sans}`;c.fillText(`${d.km} 公里　步行约 ${d.min} 分钟　${d.stops.length} 站`,x,y+128);c.globalAlpha=.8;c.font=`400 20px ${F.serif}`;
+ const line=stopLine(d);if(c.measureText(line).width>Wd-2*MG){const h=Math.ceil(d.stops.length/2);c.fillText(d.stops.slice(0,h).map((s,i)=>`${i+1} ${s.n}`).join('　·　'),x,y+166);c.fillText(d.stops.slice(h).map((s,i)=>`${i+1+h} ${s.n}`).join('　·　'),x,y+196);}else c.fillText(line,x,y+166);c.restore();}
+function streets(c,P,G,col,a=1){c.save();c.globalAlpha=a;strokeAll(c,P,G.road.foot,col,.6);c.globalAlpha=a*1;strokeAll(c,P,G.road.minor,col,1.2);strokeAll(c,P,G.road.major,col,2.6);c.restore();}
+function stopsOnMap(c,P,d,R,acc,bg,ink,used=[]){d.stops.forEach((s,i)=>{const q=P(s.p);c.fillStyle=acc;c.beginPath();c.arc(q[0],q[1],14,0,7);c.fill();c.strokeStyle=bg;c.lineWidth=3;c.stroke();c.fillStyle=bg;c.font=`700 16px ${F.ar}`;c.textAlign='center';c.textBaseline='middle';c.fillText(i+1,q[0],q[1]+1);
+ c.font=`700 21px ${F.zen}`;const tx=s.n,w=c.measureText(tx).width,h=24;const [x0,y0]=placeLabel(q,w,h,R,used,22);c.textAlign='left';c.textBaseline='top';c.lineWidth=7;c.strokeStyle=bg;c.lineJoin='round';c.strokeText(tx,x0,y0);c.fillStyle=ink;c.fillText(tx,x0,y0);});}
+// 城市地图海报
+function mapPoster(c,d,G,I,o){c.fillStyle=o.bg;c.fillRect(0,0,Wd,Ht);const R=[0,0,Wd,o.mapH||1060];c.save();c.beginPath();c.rect(...R);c.clip();const P=proj(d,G,0,0,Wd,R[3],o.pad||.22,o.rot||0);
+ if(o.park)fillAll(c,P,G.green,o.park);if(o.water){fillAll(c,P,G.water,o.water);strokeAll(c,P,G.ww,o.water,6);}if(o.under)o.under(c,P);
+ if(o.street)streets(c,P,G,o.street,o.streetA||1);if(o.over)o.over(c,P);
+ if(o.dotted){c.setLineDash([1,11]);strokeAll(c,P,[d.walk],o.acc,8);c.setLineDash([]);}else{strokeAll(c,P,[d.walk],o.bg,15);strokeAll(c,P,[d.walk],o.acc,7);}
+ stopsOnMap(c,P,d,R,o.acc,o.bg,o.ink,o.used?o.used(P):[]);c.restore();
+ textBlock(c,d,MG,R[3]+130,o.ink,o.acc,o.jt);footer(c,d,o.ink);}
+
+function marunouchi(c,d,G,I){const BG='#0f1a2a',CR='#efe8da',BR='#e0603f';c.fillStyle=BG;c.fillRect(0,0,Wd,Ht);
+ const P0=proj(d,G,0,40,1080,1100,.18);const k=1/P0.mpp*1.2;const Q=iso(P0,-.6,.6);c.save();c.beginPath();c.rect(0,0,Wd,1060);c.clip();
+ const gnd=(arr,col)=>{c.fillStyle=col;c.beginPath();arr.forEach(poly=>{poly.forEach((p,i)=>{const q=Q(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.closePath();});c.fill('evenodd');};
+ gnd(G.green,'#16301f');gnd(G.water,'#1d3553');c.strokeStyle='#2d4563';c.lineWidth=2;c.beginPath();G.road.major.concat(G.road.minor).forEach(l=>l.forEach((p,i)=>{const q=Q(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);}));c.stroke();
+ c.strokeStyle=BR;c.lineWidth=6;c.lineJoin='round';c.beginPath();d.walk.forEach((p,i)=>{const q=Q(p);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.stroke();
+ const hot=new Set(Object.values(G.stopfp).map(p=>JSON.stringify(p[0])));const B=G.bld.map((poly,i)=>{const h=(G.ht[i]||9)*k;const base=poly.map(p=>Q(p));return{base,h,cy:base.reduce((a,q)=>a+q[1],0)/base.length,hot:hot.has(JSON.stringify(poly[0]))};}).filter(b=>b.base.length>2).sort((a,b)=>a.cy-b.cy);
+ B.forEach(b=>{for(let i=0;i<b.base.length-1;i++){const a=b.base[i],e=b.base[i+1];c.fillStyle=(e[1]-a[1])>0?(b.hot?'#a8432c':'#33465f'):(b.hot?'#7e3020':'#243549');c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(e[0],e[1]);c.lineTo(e[0],e[1]-b.h);c.lineTo(a[0],a[1]-b.h);c.closePath();c.fill();}
+  c.fillStyle=b.hot?BR:'#4a5f7b';c.beginPath();b.base.forEach((q,i)=>i?c.lineTo(q[0],q[1]-b.h):c.moveTo(q[0],q[1]-b.h));c.closePath();c.fill();});c.restore();
+ const used=[];d.stops.forEach((s,i)=>{const q=Q(s.p);c.font=`700 20px ${F.zen}`;const tx=`${i+1}  ${s.n}`,w=c.measureText(tx).width+18,h=32;const [x0,y0]=placeLabel([q[0],q[1]-80],w,h,[0,0,Wd,1040],used,4);
+  c.strokeStyle=CR;c.lineWidth=1;c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(x0+w/2,y0+h);c.stroke();c.fillStyle=CR;c.beginPath();c.arc(q[0],q[1],4,0,7);c.fill();c.fillStyle=BG;c.fillRect(x0,y0,w,h);c.strokeStyle=CR;c.strokeRect(x0,y0,w,h);c.fillStyle=CR;c.textAlign='left';c.textBaseline='middle';c.fillText(tx,x0+9,y0+h/2+1);});
+ textBlock(c,d,MG,1190,CR,BR,'丸の内');footer(c,d,CR);}
+
+
+// ===== 第九版：地图与照片结合，配色取自所选照片 =====
+function hueOf(im){const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');x.drawImage(im,0,0,64,64);const p=x.getImageData(0,0,64,64).data;let sx=0,sy=0,ws=0,ss=0,best=[0,0];
+ for(let i=0;i<p.length;i+=4){let r=p[i]/255,g=p[i+1]/255,b=p[i+2]/255;const a=Math.max(r,g,b),m=Math.min(r,g,b),l=(a+m)/2,dd=a-m;if(dd<.05)continue;const s=dd/(1-Math.abs(2*l-1));let h=a===r?((g-b)/dd)%6:a===g?(b-r)/dd+2:(r-g)/dd+4;h*=60;if(h<0)h+=360;
+  const w=s*(1-Math.abs(2*l-1));sx+=Math.cos(h*Math.PI/180)*w;sy+=Math.sin(h*Math.PI/180)*w;ws+=w;ss+=s*w;if(w*s>best[1])best=[h,w*s];}
+ let H=Math.atan2(sy,sx)*180/Math.PI;if(H<0)H+=360;return{H,S:Math.min(.45,(ss/(ws||1))*.7),A:best[0]};}
+const hsl=(h,s,l,a=1)=>`hsla(${h.toFixed(0)},${(s*100).toFixed(0)}%,${(l*100).toFixed(0)}%,${a})`;
+function pal(im,mode){const {H,S,A}=hueOf(im);return mode==='dark'?{bg:hsl(H,S,.14),ink:hsl(H,.25,.93),sub:hsl(H,.15,.72),street:hsl(H,.2,.85),streetA:.32,water:hsl(205,.35,.32),park:hsl(110,.18,.22),acc:hsl(A,.78,.6),dark:true}
+ :{bg:hsl(H,.22,.93),ink:hsl(H,.3,.13),sub:hsl(H,.15,.38),street:hsl(H,.3,.15),streetA:.55,water:hsl(205,.3,.72),park:hsl(100,.2,.83),acc:hsl(A,.72,.44),dark:false};}
+function mapLayer(c,d,G,R,p,o){c.save();c.beginPath();c.rect(...R);c.clip();c.fillStyle=p.bg;c.fillRect(...R);const P=proj(d,G,R[0],R[1],R[2],R[3],o.pad||.16,o.rot||0);
+ fillAll(c,P,G.green,p.park);fillAll(c,P,G.water,p.water);strokeAll(c,P,G.ww,p.water,6);if(o.under)o.under(c,P,p);streets(c,P,G,p.street,p.streetA);if(o.over)o.over(c,P,p);
+ if(o.dotted){c.setLineDash([1,11]);strokeAll(c,P,[d.walk],p.acc,8);c.setLineDash([]);}else{strokeAll(c,P,[d.walk],p.bg,15);strokeAll(c,P,[d.walk],p.acc,7);}
+ stopsOnMap(c,P,d,R,p.acc,p.bg,p.ink,o.used||[]);c.restore();return P;}
+function info(c,d,x,y,p,jt,size=110,maxW=Wd-2*MG){c.save();c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=p.ink;let s=size;do{c.font=`900 ${s}px ${F.old}`;s-=4;}while(c.measureText(jt).width>maxW&&s>50);c.fillText(jt,x,y);
+ c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),x,y+44);c.fillStyle=p.sub;c.font=`400 18px ${F.ar}`;c.fillText(coord(d),x,y+72);
+ c.fillStyle=p.ink;c.font=`500 23px ${F.sans}`;c.fillText(`${d.km} 公里　步行约 ${d.min} 分钟　${d.stops.length} 站`,x,y+114);
+ c.font=`400 19px ${F.serif}`;c.fillStyle=p.sub;let line='',yy=y+150;d.stops.forEach((st,i)=>{const t=`${i+1} ${st.n}`+(i<d.stops.length-1?'　·　':'');if(c.measureText(line+t).width>maxW){c.fillText(line,x,yy);line='';yy+=28;}line+=t;});c.fillText(line,x,yy);c.restore();return yy;}
+function frame(c,im,x,y,w,h,p,b=10){c.fillStyle=p.bg;c.fillRect(x-b,y-b,w+2*b,h+2*b);c.drawImage(im,x,y,w,h);}
+// A：地图为主 + 一张照片压在地图下沿（融合）
+function layoutA(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);const MH=o.mapH||990;
+ const pw=o.pw||560,ph=pw*im.height/im.width,px=o.side==='right'?Wd-MG-pw:MG,py=MH-130;
+ mapLayer(c,d,G,[0,0,Wd,MH],p,{...o,used:[[px-10,py-10,pw+20,ph+20]]});frame(c,im,px,py,pw,ph,p,12);
+ const tx=o.side==='right'?MG:px+pw+44,tw=Wd-MG-tx-(o.side==='right'?pw+44:0);info(c,d,tx,MH+96,p,o.jt,o.size||104,o.side==='right'?Wd-2*MG-pw-44:Wd-MG-tx);
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：'+o.cap,px,py+ph+34);footer(c,d,p.ink);}
+// B：照片为主 + 下方真实地图，第二张照片压在地图上（融合）
+function layoutB(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
+ const ph0=Math.min(640,Wd*im.height/im.width),pw=ph0*im.width/im.height,pt=pw<Wd-2?MG/2:0;c.drawImage(im,(Wd-pw)/2,pt,pw,ph0);const ph=pt+ph0;const ty=ph+128;const end=info(c,d,MG,ty,p,o.jt,o.size||108,o.im2?Wd-2*MG:Wd-2*MG);
+ const R=[MG,end+36,Wd-2*MG,FOOT-24-(end+36)];let used=[];if(o.im2){const i2=I['f:'+o.im2];const w2=o.w2||300,h2=w2*i2.height/i2.width;used=[[R[0]+R[2]-w2-12,R[1]+R[3]-h2-12,w2+24,h2+24]];}
+ mapLayer(c,d,G,R,p,{...o,used,pad:o.pad||.1});c.strokeStyle=p.ink;c.globalAlpha=.4;c.lineWidth=1;c.strokeRect(...R);c.globalAlpha=1;
+ if(o.im2){const i2=I['f:'+o.im2];const w2=o.w2||300,h2=w2*i2.height/i2.width;frame(c,i2,R[0]+R[2]-w2,R[1]+R[3]-h2,w2,h2,p,10);}
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='right';c.fillText('照片：'+o.cap,Wd-MG,ph+34);footer(c,d,p.ink);}
+// C：竖排大字 + 照片 + 地图（浅草）
+function layoutC(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
+ const pw=Wd-MG-250,ph=pw*im.height/im.width;c.drawImage(im,Wd-MG-pw,MG,pw,ph);c.fillStyle=p.ink;c.font=`900 200px ${F.old}`;c.textAlign='center';c.textBaseline='top';vtext(c,o.jt,MG+96,MG-8,200,1.0);
+ const R=[Wd-MG-pw,MG+ph+24,pw,FOOT-24-(MG+ph+24)];const i2=I['f:'+o.im2],w2=260,h2=w2*i2.height/i2.width;mapLayer(c,d,G,R,p,{...o,pad:.08,used:[[R[0]-10,R[1]+R[2]*0-10,w2+20,h2+20]]});
+ frame(c,i2,R[0],R[1],w2,h2,p,10);c.save();c.textAlign='left';c.textBaseline='alphabetic';c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),MG,MG+470);c.fillStyle=p.sub;c.font=`400 17px ${F.ar}`;c.fillText(d.km+' km',MG,MG+500);c.fillText(d.min+' min',MG,MG+524);
+ c.fillStyle=p.ink;c.font=`400 20px ${F.serif}`;d.stops.forEach((s,i)=>c.fillText(`${i+1}　${s.n}`,MG,MG+580+i*36));c.restore();
+ c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：'+o.cap,Wd-MG-pw,MG+ph+16);footer(c,d,p.ink);}
+
+const PK={};
+function yanaka(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.yanaka[0][0],mode:'light',jt:'谷中・根津',side:'left',cap:'根津神社 乙女稻荷的千本鸟居',pad:.2,
+ under:(c,P,p)=>{c.globalAlpha=.45;fillAll(c,P,G.rel,p.acc);c.globalAlpha=1;}});}
+function roppongi(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.roppongi[0][0],mode:'dark',jt:'六本木',side:'right',cap:'国立新美术馆',rot:-.12,dotted:true,
+ over:(c,P,p)=>{c.globalAlpha=.12;fillAll(c,P,G.bld,p.ink);c.globalAlpha=1;Object.values(G.stopfp).forEach(poly=>{path(c,P,poly);c.fillStyle=p.acc;c.fill();});const t=['nact','suntory','mori'].map(id=>d.stops.find(s=>s.id===id)).filter(Boolean);c.strokeStyle=p.acc;c.lineWidth=2.5;path(c,P,t.map(s=>s.p));c.stroke();}});}
+function nihonbashi(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.nihonbashi[0][0],mode:'dark',jt:'日本橋',side:'left',cap:'日本桥川游船码头',pad:.14,
+ over:(c,P,p)=>{const O=P([139.77405,35.68381]);c.strokeStyle=p.sub;c.setLineDash([2,7]);c.lineWidth=1.2;c.font=`600 16px ${F.ar}`;c.fillStyle=p.sub;c.textAlign='left';c.textBaseline='alphabetic';
+  for(let m=250;m<=1500;m+=250){const r=m/P.mpp;c.beginPath();c.arc(O[0],O[1],r,0,7);c.stroke();c.fillText(m>=1000?(m/1000)+' km':m+' m',O[0]+r*.707+6,O[1]-r*.707);}c.setLineDash([]);c.beginPath();c.arc(O[0],O[1],6,0,7);c.fill();}});}
+function kagurazaka(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.kagurazaka[0][0],mode:'light',jt:'神楽坂',side:'right',cap:'神乐坂的石阶小巷',pad:.2,
+ under:(c,P,p)=>{X.contour.lines.forEach(([lev,pts])=>{const idx=Math.round(lev)%10===0;c.strokeStyle=idx?'rgba(120,82,52,.8)':'rgba(120,82,52,.32)';c.lineWidth=idx?1.6:.8;c.beginPath();pts.forEach((q0,i)=>{const q=P(q0);i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]);});c.stroke();});}});}
+function ryogoku(c,d,G,I,X){const im=I['f:'+PK.ryogoku[0][0]],p=pal(im,'dark');c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
+ const pw=Wd,ph=pw*im.height/im.width;c.drawImage(im,0,0,pw,ph);const cx=Wd-MG-250,cy=ph+40,R=230;
+ c.save();c.beginPath();c.arc(cx,cy,R,0,7);c.clip();const pp={...p,bg:'#d8c39b',ink:'#2a1c13',street:'#6b5233',streetA:.5,water:'#5c7f99',park:'#b5b98d',acc:'#b8392d'};mapLayer(c,d,G,[cx-R,cy-R,2*R,2*R],pp,{pad:.06});c.restore();
+ c.strokeStyle='#b99a5f';c.lineWidth=20;c.beginPath();c.arc(cx,cy,R+10,0,7);c.stroke();c.strokeStyle='#7d6238';c.lineWidth=1.3;for(let a=0;a<64;a++){const t=a/64*6.283;c.beginPath();c.moveTo(cx+Math.cos(t)*(R+1),cy+Math.sin(t)*(R+1));c.lineTo(cx+Math.cos(t)*(R+20),cy+Math.sin(t)*(R+20));c.stroke();}
+ info(c,d,MG,ph+150,p,'両国',120,cx-R-MG-60);const i2=I['f:'+PK.ryogoku[1][0]],w2=420,h2=w2*i2.height/i2.width;c.drawImage(i2,MG,FOOT-40-h2,w2,h2);c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText('照片：两国国技馆、墨田北斋美术馆',MG+w2+20,FOOT-44);footer(c,d,p.ink);}
+function ueno(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.ueno[0][0],mode:'light',jt:'上野',cap:'东京国立博物馆',im2:PK.ueno[1][0],w2:300,
+ over:(c,P,p)=>{Object.values(G.stopfp).forEach(poly=>{path(c,P,poly);c.fillStyle=p.ink;c.globalAlpha=.85;c.fill();c.globalAlpha=1;});}});}
+function asakusa(c,d,G,I,X){layoutC(c,d,G,I,X,{photo:PK.asakusa[0][0],im2:PK.asakusa[1][0],mode:'dark',jt:'浅草',cap:'浅草寺宝藏门',under:(c,P,p)=>{c.globalAlpha=.3;fillAll(c,P,G.rel,p.acc);c.globalAlpha=1;}});}
+function kiyosumi(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.kiyosumi[0][0],mode:'dark',jt:'清澄白河',cap:'清澄庭园',im2:PK.kiyosumi[1][0],w2:320});}
+function zoshigaya(c,d,G,I,X){layoutB(c,d,G,I,X,{photo:PK.zoshigaya[0][0],mode:'light',jt:'雑司が谷・目白',size:96,cap:'自由学园明日馆',im2:PK.zoshigaya[1][0],w2:280,over:(c,P,p)=>{strokeAll(c,P,G.tram,'#e0507a',7);}});}
+const T={yanaka,roppongi,kiyosumi,marunouchi,kagurazaka,ryogoku,nihonbashi,ueno,asakusa,zoshigaya};
+(async()=>{const P=await (await fetch('data/posters.json')).json(),d=P.find(x=>x.id===RID);document.getElementById('back').href='../#route='+RID;document.getElementById('routes').innerHTML=P.map(x=>`<a href="?r=${x.id}" class="${x.id===RID?'on':''}">${x.title}</a>`).join('');const G=await (await fetch('data/geo/'+RID+'.min.json')).json();const X={};if(RID==='kagurazaka')X.contour=await (await fetch('data/geo/kagurazaka.contour.json')).json();
+ const ALL=JSON.stringify(d).replace(/[\x00-\x7f]/g,'')+'照片根津神社乙女稻荷的千本鸟居国立新美术馆日本桥川游船码头神乐坂石阶小巷两国国技馆墨田北斋美术馆东京博物馆浅草寺宝藏门清澄庭园自由学园明日馆谷中・根津雑司が谷両国丸の内日本橋神楽坂六本木上野浅草清澄白河°NE公里分钟站江戸散歩扫码看完整路线和每站导览六本木アート・トライアングル下町と寺町深川の庭園と現代美術隅田川和小名木川交汇处坂道、石板小巷和神社楼高按数据红色地形国土地理院四角挂青赤白黑四房东西两边是这条的六站五街道的起点，圈是离道路元标距离照片日本桥川游船六座美术馆与博物馆半日黑色块要进馆上野公园里按顺序走一圈约不含看展浅草寺本堂鬼子母神和洋馆沿都电荒川线走东京樱花电车步行皇居东御苑与红砖街清澄庭园朱＝寺社绿林木墓地黄道点线散步路线建筑艺术三角丸の内皇居東御苑と赤煉瓦神楽坂坂と石畳と神社両国相撲と北斎東西日本橋国道路元標五街道的起点圈是离距江户商都上野美術館と博物館の半日黑色块是这条线要进馆浅草寺と隅田川雑司が谷目白粉色都电荒川樱花电车黑步行楼高等每米一条粗低最为红在中图例朱寺社绿林木墓地黄道灰町屋点线散步路线公里步行约分钟处黑色是建筑红这条要进的座三角连起国立新美术馆得利森隅田川和小名木在交汇沿着水走项目东京图名尺度全程照片清澄白河艺术ROPPONGIKMINEDORAMBLENo.0123456789';
+ await Promise.all([['800',F.mincho],['500',F.mincho],['400',F.serif],['900',F.serif],['400',F.sans],['500',F.sans],['900',F.sans],['800',F.ar],['600',F.ar],['900',F.old],['700',F.old],['900',F.zen],['500',F.zen],['700',F.zen],['700',F.serif],['400',F.serif],['600',F.ar],['700',F.ar]].map(([w,f])=>document.fonts.load(`${w} 40px ${f.split(',')[0]}`,ALL)));await document.fonts.ready;
+ const PKJ=await (await fetch('data/picks.json')).json();Object.assign(PK,PKJ);const I={hero:await loadImg('img/'+d.hero.f)};if(PK[RID])for(const [f] of PK[RID])I['f:'+f]=await loadImg('img/'+f);await Promise.all(d.stops.map(async s=>{if(s.img)I[s.id]=await loadImg('img/'+s.img);}));
+ const o=document.getElementById('out');o.width=1080;o.height=1440;T[RID](o.getContext('2d'),d,G,I,X);document.title=d.title+' 散步海报 · EDO RAMBLE';document.body.dataset.done='1';
+ const url=o.toDataURL('image/png');const img=document.getElementById('img');img.src=url;img.alt=d.title+' 散步海报';document.getElementById('msg').style.display='none';
+ const btn=document.getElementById('save');btn.disabled=false;btn.onclick=()=>o.toBlob(async b=>{const f=new File([b],'edo-ramble-'+d.id+'.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'EDO RAMBLE '+d.title});return;}catch(e){}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();},'image/png');})().catch(e=>{document.title='err '+e.message;console.error(e);document.getElementById('msg').textContent='这张海报没画出来，请刷新再试一次。';});
+</script></body></html>
