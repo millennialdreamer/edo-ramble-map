@@ -13,7 +13,8 @@ const hav=(a,b)=>{const R=6371,t=Math.PI/180,dl=(b[1]-a[1])*t,dn=(b[0]-a[0])*t;c
 const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 const med=a=>{const s=a.slice().sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
 const TL0=LA=>LA;const dec=arr=>arr.map(c=>c.map(q=>[139+q[0]/1e5,35+q[1]/1e5]));
-async function J(u){try{const r=await fetch(u);return r.ok?await r.json():null;}catch(e){return null;}}
+const TO=(t=8000)=>AbortSignal.timeout?AbortSignal.timeout(t):undefined;
+async function J(u){try{const r=await fetch(u,{signal:TO()});return r.ok?await r.json():null;}catch(e){return null;}}
 function photoURL(f){const [o,n]=[f.slice(0,1),f.slice(2)];return o==='m'?'../photos/'+n:'/edo-ramble-guides/photos/'+n;}
 function pip(pt,poly){let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const [x1,y1]=poly[i],[x2,y2]=poly[j];if((y1>pt[1])!==(y2>pt[1])&&pt[0]<(x2-x1)*(pt[1]-y1)/(y2-y1+1e-12)+x1)ins=!ins;}return ins;}
 
@@ -83,11 +84,11 @@ async function tiles(d,span,needB){
  const px=Math.max(.004,(x1-x0)*.35),py=Math.max(.0035,(y1-y0)*.35);x0-=px;x1+=px;y0-=py;y1+=py;
  let z=span<2.2?14:span<5?13:span<11?12:11;const tx=(lon,z)=>Math.floor((lon+180)/360*2**z),ty=(lat,z)=>Math.floor(my(lat)*2**z);
  const G={names:[],green:[],water:[],ww:[],rel:[],rail:[],tram:[],sea:[],bld:[],ht:[],pow:[],road:{major:[],minor:[],foot:[]},stopfp:{},missing:0};
- if(!OFM){try{OFM=(await J('https://tiles.openfreemap.org/planet')).tiles[0];}catch(e){G.missing=-1;return G;}}
  const ids=[];for(let X=tx(x0,z);X<=tx(x1,z);X++)for(let Y=ty(y1,z);Y<=ty(y0,z);Y++)ids.push([X,Y]);
+ if(!OFM){try{OFM=(await J('https://tiles.openfreemap.org/planet')).tiles[0];}catch(e){G.missing=-1;G.ras=await rasTiles(ids,z);return G;}}
  const want=new Set(['water','waterway','park','landcover','landuse','transportation','building','poi','place']);
  const toLL=(X,Y,z)=>q=>{const n=2**z,lon=(X+q[0])/n*360-180,yy=(Y+q[1])/n,lat=Math.atan(Math.sinh(Math.PI*(1-2*yy)))*180/Math.PI;return [lon,lat];};
- await Promise.all(ids.map(async([X,Y])=>{let buf;try{const r=await fetch(OFM.replace('{z}',z).replace('{x}',X).replace('{y}',Y));if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer());}catch(e){G.missing++;return;}
+ await Promise.all(ids.map(async([X,Y])=>{let buf;try{const r=await fetch(OFM.replace('{z}',z).replace('{x}',X).replace('{y}',Y),{signal:TO()});if(!r.ok)throw 0;buf=new Uint8Array(await r.arrayBuffer());}catch(e){G.missing++;return;}
   const T=mvt(buf,want),f=toLL(X,Y,z),R=fe=>fe.rings.map(rg=>rg.map(f));
   (T.water||[]).forEach(fe=>(fe.pr.class==='ocean'?G.sea:G.water).push(...R(fe)));
   (T.waterway||[]).forEach(fe=>{if(fe.pr.brunnel!=='tunnel')G.ww.push(...R(fe));});
@@ -104,15 +105,20 @@ async function tiles(d,span,needB){
  }));
  G.tiles=ids.length;G.z=z;
  d.stops.forEach(s=>{let best=null;for(const poly of G.bld){if(poly.length>3&&Math.abs(poly[0][0]-s.p[0])<.003&&Math.abs(poly[0][1]-s.p[1])<.003&&pip(s.p,poly)){const a=Math.abs(poly.reduce((acc,q,i)=>{const r=poly[(i+1)%poly.length];return acc+q[0]*r[1]-r[0]*q[1];},0));if(!best||a>best[0])best=[a,poly];}}if(best)G.stopfp[s.key]=best[1];});
+ if(G.missing>=ids.length){G.missing=-1;G.ras=await rasTiles(ids,z);}
  return G;
 }
+// 备用底图：国土地理院 淡色地図（栅格，CORS 开放）；只在 OpenFreeMap 取不到时用
+async function rasTiles(ids,z){const zz=Math.min(z,18),toLL=(X,Y)=>{const n=2**zz;return[X/n*360-180,Math.atan(Math.sinh(Math.PI*(1-2*Y/n)))*180/Math.PI];};
+ const out=await Promise.all(ids.map(([X,Y])=>new Promise(r=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>r({im:m,nw:toLL(X,Y),se:toLL(X+1,Y+1)});m.onerror=()=>r(null);setTimeout(()=>r(null),8000);m.src=`https://cyberjapandata.gsi.go.jp/xyz/pale/${zz}/${X}/${Y}.png`;})));
+ return out.filter(Boolean);}
 
 // ===== 5b. 等高线：国土地理院 dem_png（z14，约 10 m 网格），浏览器里画等高线 =====
 async function contours(view){
  let x0=Math.min(...view.map(p=>p[0])),x1=Math.max(...view.map(p=>p[0])),y0=Math.min(...view.map(p=>p[1])),y1=Math.max(...view.map(p=>p[1]));
  const z=14,tx=l=>Math.floor((l+180)/360*2**z),ty=b=>Math.floor(my(b)*2**z);const X0=tx(x0-.004),X1=tx(x1+.004),Y0=ty(y1+.003),Y1=ty(y0-.003);
  if((X1-X0+1)*(Y1-Y0+1)>12)return null;const nx=(X1-X0+1)*256,ny=(Y1-Y0+1)*256,H=new Float32Array(nx*ny).fill(NaN);
- await Promise.all([...Array(X1-X0+1)].flatMap((_,i)=>[...Array(Y1-Y0+1)].map(async(_,j)=>{const im=await new Promise(r=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>r(m);m.onerror=()=>r(null);m.src=`https://cyberjapandata.gsi.go.jp/xyz/dem_png/${z}/${X0+i}/${Y0+j}.png`;});if(!im)return;
+ await Promise.all([...Array(X1-X0+1)].flatMap((_,i)=>[...Array(Y1-Y0+1)].map(async(_,j)=>{const im=await new Promise(r=>{const m=new Image();m.crossOrigin='anonymous';m.onload=()=>r(m);m.onerror=()=>r(null);setTimeout(()=>r(null),8000);m.src=`https://cyberjapandata.gsi.go.jp/xyz/dem_png/${z}/${X0+i}/${Y0+j}.png`;});if(!im)return;
   const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');x.drawImage(im,0,0);const px=x.getImageData(0,0,256,256).data;
   for(let k=0;k<65536;k++){const r=px[k*4],g=px[k*4+1],b=px[k*4+2];const v=r*65536+g*256+b;if(v===8388608)continue;H[(j*256+Math.floor(k/256))*nx+i*256+k%256]=(v<8388608?v:v-16777216)*.01;}})));
  let lo=Infinity,hi=-Infinity;for(const v of H)if(!isNaN(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}if(!isFinite(lo))return null;
@@ -169,6 +175,7 @@ function palette(th,hero){const dark=th.main==='art';if(hero)return pal(hero,dar
 // ===== 8. 各主题地图 =====
 function drawMap(c,R,d,G,th,p,o={}){
  c.save();c.beginPath();c.rect(...R);c.clip();c.fillStyle=p.bg;c.fillRect(...R);const P=proj({walk:d.view,stops:[]},G,R[0],R[1],R[2],R[3],o.pad||.16,0);const v=th.variant,sub=th.sub;
+ if(G.ras&&G.ras.length){const h=p.bg.replace('#',''),lum=h.length>=6?(parseInt(h.slice(0,2),16)*.3+parseInt(h.slice(2,4),16)*.59+parseInt(h.slice(4,6),16)*.11):200,dark=lum<110;c.save();c.globalAlpha=dark?.32:.55;c.globalCompositeOperation=dark?'screen':'multiply';c.filter=dark?'grayscale(1) invert(1) contrast(1.2)':'grayscale(1) contrast(1.15)';G.ras.forEach(t=>{const a=P(t.nw),b=P(t.se);c.drawImage(t.im,a[0],a[1],b[0]-a[0]+.6,b[1]-a[1]+.6);});c.restore();c.save();c.font='15px sans-serif';c.textAlign='right';c.fillStyle=p.ink;c.globalAlpha=.5;c.fillText('地図：地理院タイル',R[0]+R[2]-10,R[1]+R[3]-10);c.restore();}
  fillAll(c,P,G.sea,p.water);
  c.globalAlpha=v==='nature'?1:v==='art'?.8:.85;fillAll(c,P,G.green,v==='nature'?p.park:p.park);c.globalAlpha=1;
  fillAll(c,P,G.water,p.water);strokeAll(c,P,G.ww,p.water,v==='nature'||sub.water>.35?9:5);

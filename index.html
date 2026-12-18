@@ -176,7 +176,18 @@ const geo = new maplibregl.GeolocateControl({trackUserLocation:true});
 map.addControl(geo, 'bottom-right');
 let here = null; geo.on('geolocate', e => here = [e.coords.latitude, e.coords.longitude]);
 map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
-map.on('error', e => { const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
+// 备用底图：OpenFreeMap 取不到（或 10 秒还没画出来）就换成国土地理院淡色地图；标注字体放在本站
+const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).href + '{fontstack}/{range}.pbf',
+  sources:{gsi:{type:'raster', tiles:['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'], tileSize:256, minzoom:5, maxzoom:18,
+    attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'}},
+  layers:[{id:'bg', type:'background', paint:{'background-color':'#f3f1ec'}}, {id:'gsi', type:'raster', source:'gsi', paint:{'raster-saturation':-0.3}}]};
+let mapReady = false, usedFallback = false;
+const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK); };
+const fbTimer = setTimeout(useFallback, 10000);
+map.on('load', () => { mapReady = true; clearTimeout(fbTimer); });
+let srcErr = 0;
+map.on('error', e => { if (!mapReady && !usedFallback && (!e.sourceId || ++srcErr >= 3)) { useFallback(); return; }
+  const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
 
 function toast(s){ const t = document.getElementById('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 1800); }
 function setLabelLanguage(){
