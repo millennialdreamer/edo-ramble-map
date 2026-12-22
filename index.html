@@ -196,7 +196,7 @@ const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).hre
     attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'}},
   layers:[{id:'bg', type:'background', paint:{'background-color':'#f3f1ec'}}, {id:'gsi', type:'raster', source:'gsi', paint:{'raster-saturation':-0.75}}]};
 let mapReady = false, usedFallback = false;
-const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK); };
+const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK, {diff:false}); };
 let gotTile = false;   // 收到过底图数据＝只是慢，不换备用
 map.on('data', e => { if (e.sourceId === 'openmaptiles' && e.tile && e.tile.state === 'loaded') gotTile = true; });
 const fbTimer = setTimeout(() => { if (!gotTile) useFallback(); }, 10000);
