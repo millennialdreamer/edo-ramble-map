@@ -190,14 +190,16 @@ geo._updateCamera = p => inTokyo(p.coords) ? geoCam(p) : toast(UI.locFar[lang]);
 geo._container.addEventListener('click', e => { if (geo._geolocateButton?.disabled) toast(UI.locDenied[lang]); });
 geo.on('error', e => toast(UI[e.code === 1 ? 'locDenied' : 'locFail'][lang]));
 map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
-// 备用底图：OpenFreeMap 取不到（或 10 秒还没画出来）就换成国土地理院淡色地图；标注字体放在本站
+// 备用底图：OpenFreeMap 取不到（或 10 秒一块都没收到）就换成国土地理院淡色地图；标注字体放在本站
 const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).href + '{fontstack}/{range}.pbf',
   sources:{gsi:{type:'raster', tiles:['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'], tileSize:256, minzoom:5, maxzoom:18,
     attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'}},
   layers:[{id:'bg', type:'background', paint:{'background-color':'#f3f1ec'}}, {id:'gsi', type:'raster', source:'gsi', paint:{'raster-saturation':-0.75}}]};
 let mapReady = false, usedFallback = false;
 const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK); };
-const fbTimer = setTimeout(useFallback, 10000);
+let gotTile = false;   // 收到过底图数据＝只是慢，不换备用
+map.on('data', e => { if (e.sourceId === 'openmaptiles' && e.tile && e.tile.state === 'loaded') gotTile = true; });
+const fbTimer = setTimeout(() => { if (!gotTile) useFallback(); }, 10000);
 map.on('load', () => { mapReady = true; clearTimeout(fbTimer); });
 let srcErr = 0;
 map.on('error', e => { if (!mapReady && !usedFallback && (!e.sourceId || !e.tile || ++srcErr >= 3)) { useFallback(); return; }
