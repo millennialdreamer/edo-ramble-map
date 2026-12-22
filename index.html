@@ -119,6 +119,10 @@ const ISSUE = 'https://github.com/millennialdreamer/edo-ramble-guides/issues/new
 // 缩放分级：全市看一级，区级（13）加二级，町级（15）加三级；低一级的始终保留
 const TIER_MIN_ZOOM = {1:0, 2:13, 3:15};
 const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社：勾选后放大到这一级才出现，不勾选永远不显示
+// 渐显：低一级的点随放大从全透明过渡到完全显示 [开始出现, 完全显示]
+const FADE = {2:[12.2,13.2], 3:[14,15.2], toggle:[13.4,14.4]};
+const fadeOf = name => name === 'main1' ? null : name.startsWith('main') ? FADE[+name.slice(4)] : FADE.toggle;
+const fadeIn = (a, b) => ['interpolate', ['linear'], ['zoom'], a, 0, b, 1];
 const STYLE = {
   art:{fill:'#FFE58F',edge:'#D4A82A'}, culture:{fill:'#AACCF2',edge:'#5B8DC6'}, nature:{fill:'#BCE3B5',edge:'#5FA35A'},
   temple:{fill:'#D6D6D6',edge:'#8A8A8A'}, shrine:{fill:'#F6B0B0',edge:'#C65C5C'},
@@ -441,7 +445,7 @@ map.on('load', async () => {
       geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{i, c:p.c, n0:p.n[0], n1:p.n[1], n2:p.n[2], ...(p.guide ? {guide:p.guide} : {})}}; })}});
     const main = name.startsWith('main'), t = main ? +name.slice(4) : 3;
     map.addLayer({id:'pt-' + name, type:'symbol', source:name,
-      minzoom: main ? TIER_MIN_ZOOM[t] : TOGGLE_MIN_ZOOM,
+      minzoom: fadeOf(name)?.[0] ?? 0,
       layout:{visibility: main || on[name] ? 'visible' : 'none',
         'icon-image': main ? ['concat', 'c' + t + '-', ['match', ['get','c'], CATS, ['get','c'], 'culture']] : 'g-' + name,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.62, 12, 0.8, 15, 1, 18, 1.25],
@@ -449,9 +453,10 @@ map.on('load', async () => {
         'text-field': labelField(main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle), 'text-font':['Noto Sans Regular'],
         'text-size': main && t === 1 ? 13 : 12, 'text-max-width': 9, 'text-optional': true,
         'text-variable-anchor':['top','bottom','right','left'], 'text-radial-offset': main && t === 1 ? 1.15 : 1},
-      paint:{'text-color':'#3a3a3a', 'text-halo-color':'rgba(255,255,255,.95)', 'text-halo-width':1.6}});
-    map.on('click', 'pt-' + name, e => showCard(e.features[0].properties.i));
-    map.on('mouseenter', 'pt-' + name, () => map.getCanvas().style.cursor = 'pointer');
+      paint:{'icon-opacity': fadeOf(name) ? fadeIn(...fadeOf(name)) : 1, 'text-opacity': fadeIn(main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle, (main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle) + 0.6), 'text-color':'#3a3a3a', 'text-halo-color':'rgba(255,255,255,.95)', 'text-halo-width':1.6}});
+    const f = fadeOf(name), seen = () => !f || map.getZoom() >= f[0] + (f[1] - f[0]) * 0.35;   // 还几乎看不见的点不响应点击
+    map.on('click', 'pt-' + name, e => seen() && showCard(e.features[0].properties.i));
+    map.on('mouseenter', 'pt-' + name, () => { if (seen()) map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'pt-' + name, () => map.getCanvas().style.cursor = '');
   }
   map.addSource('route', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
