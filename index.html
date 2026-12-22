@@ -17,6 +17,8 @@
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <script src="vendor/maplibre-gl.js"></script>
 <style>
+.maplibregl-ctrl-group button.maplibregl-ctrl-geolocate{width:44px;height:44px}
+.maplibregl-ctrl-geolocate:disabled{pointer-events:none}
   html,body,#map{margin:0;height:100%;font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif}
   #loading{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:#f2efe9;color:#666;font-size:14px}
   #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:13px;width:272px;display:flex;flex-direction:column;max-height:calc(100% - 24px)}
@@ -132,6 +134,9 @@ function drawIcon(shape, tier, st){
 }
 const iconUrl = (shape, tier, st, px) => `<img src="${drawIcon(shape, tier, st).toDataURL()}" width="${px}" height="${px}" alt="">`;
 const UI = {
+  locFar:['你现在不在东京，地图留在东京','現在地は東京の外です。地図は東京のまま表示します','You are outside Tokyo, so the map stays on Tokyo'],
+  locDenied:['定位没打开：请在浏览器设置里允许这个网站使用位置','位置情報がオフです。ブラウザの設定で許可してください','Location is off. Allow it for this site in your browser settings'],
+  locFail:['暂时定位不到，请再点一次','現在地を取得できません。もう一度お試しください','Could not get your location. Please try again'],
   hint:['寺院、神社勾选后放大到街区可见','寺院・神社はチェック後、街区まで拡大すると表示','Temples & shrines: tick, then zoom to street level'],
   tier:[['一级','二级','三级'],['一級','二級','三級'],['Top','Notable','More']],
   level:[['全市 · 一级景点','区 · 一级＋二级','町 · 全部等级'],['全市・一級','区・一級＋二級','町・全等級'],['City · top spots','Ward · top + notable','Street · all']],
@@ -166,27 +171,36 @@ const narrow = () => innerWidth <= 600;
 // 点位数据和底图同时开始下载，不等底图加载完才去拿
 const DATA = Promise.all([fetch('points.json').then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json').then(r => r.json()).catch(() => [])]);
 const map = new maplibregl.Map({
-  container:'map', style:'https://tiles.openfreemap.org/styles/liberty',
+  container:'map', style:'vendor/style.json',
   bounds:[[139.672,35.636],[139.868,35.754]],
   fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:290,right:50} : {top:40,bottom:110,left:10,right:10}},
   minZoom:9, maxZoom:19, attributionControl:{compact:true},
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
-const geo = new maplibregl.GeolocateControl({trackUserLocation:true});
+// 定位：蓝点跟着走；人不在东京附近就不把地图拉走；以前允许过定位的，打开就自动显示
+const TOKYO = {bounds:[[139.3, 35.4], [140.2, 36.0]]};
+const geo = new maplibregl.GeolocateControl({trackUserLocation:true, showAccuracyCircle:true, positionOptions:{enableHighAccuracy:true, timeout:12000, maximumAge:15000}, fitBoundsOptions:{maxZoom:15.5}});
 map.addControl(geo, 'bottom-right');
-let here = null; geo.on('geolocate', e => here = [e.coords.latitude, e.coords.longitude]);
+let here = null;
+const inTokyo = c => c.longitude > TOKYO.bounds[0][0] && c.longitude < TOKYO.bounds[1][0] && c.latitude > TOKYO.bounds[0][1] && c.latitude < TOKYO.bounds[1][1];
+geo.on('geolocate', e => { here = inTokyo(e.coords) ? [e.coords.latitude, e.coords.longitude] : null; });
+const geoCam = geo._updateCamera.bind(geo);   // MapLibre 固定用本站 5.24.1；升级时核对这个方法还在
+geo._updateCamera = p => inTokyo(p.coords) ? geoCam(p) : toast(UI.locFar[lang]);
+// 权限被拒后按钮是灰的、点不动，点它的位置时说明原因
+geo._container.addEventListener('click', e => { if (geo._geolocateButton?.disabled) toast(UI.locDenied[lang]); });
+geo.on('error', e => toast(UI[e.code === 1 ? 'locDenied' : 'locFail'][lang]));
 map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
 // 备用底图：OpenFreeMap 取不到（或 10 秒还没画出来）就换成国土地理院淡色地图；标注字体放在本站
 const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).href + '{fontstack}/{range}.pbf',
   sources:{gsi:{type:'raster', tiles:['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'], tileSize:256, minzoom:5, maxzoom:18,
     attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'}},
-  layers:[{id:'bg', type:'background', paint:{'background-color':'#f3f1ec'}}, {id:'gsi', type:'raster', source:'gsi', paint:{'raster-saturation':-0.3}}]};
+  layers:[{id:'bg', type:'background', paint:{'background-color':'#f3f1ec'}}, {id:'gsi', type:'raster', source:'gsi', paint:{'raster-saturation':-0.75}}]};
 let mapReady = false, usedFallback = false;
 const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK); };
 const fbTimer = setTimeout(useFallback, 10000);
 map.on('load', () => { mapReady = true; clearTimeout(fbTimer); });
 let srcErr = 0;
-map.on('error', e => { if (!mapReady && !usedFallback && (!e.sourceId || ++srcErr >= 3)) { useFallback(); return; }
+map.on('error', e => { if (!mapReady && !usedFallback && (!e.sourceId || !e.tile || ++srcErr >= 3)) { useFallback(); return; }
   const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
 
 function toast(s){ const t = document.getElementById('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 1800); }
@@ -373,8 +387,9 @@ const LABEL_ZOOM = {1:11, 2:14, 3:16, toggle:16.5};
 const labelField = z => ['step', ['zoom'], '', z, ['get', 'n' + lang]];
 map.on('load', async () => {
   document.getElementById('loading').remove();
+  if (!location.hash && navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(r => { if (r.state === 'granted') geo.trigger(); }).catch(() => {});
   document.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-  baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field']).map(l => l.id);
+  baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field'] && !l.id.includes('shield')).map(l => l.id);
   const [P, R, N] = await DATA;
   pts = P; notes = N;
   pts.forEach((p, i) => { p.c = CAT_MERGE[p.c] || p.c; keyIndex.set(keyOf(p), i); });
