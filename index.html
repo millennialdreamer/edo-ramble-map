@@ -82,6 +82,7 @@
   .card .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0;font-size:12px}
   .card .go{margin-top:5px;color:#8b3327;font-weight:600}
   .card .links a,.card .links button{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none;border:0;background:none;padding:0;font:inherit;cursor:pointer}
+  .card .links .gsave{font-weight:600}
   .card .links .fav.on{color:#c98a00}
   .card .report{display:block;margin-top:6px;font-size:11.5px;color:#999;text-decoration:none}
   #mk{position:absolute;top:12px;right:12px;z-index:6;display:none;background:#c23b26;color:#fff;border-radius:22px;padding:0 16px;height:44px;line-height:44px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -138,12 +139,16 @@ const WARD = {'千代田区':['千代田区','Chiyoda'],'中央区':['中央区'
   '荒川区':['荒川区','Arakawa'],'板橋区':['板桥区','Itabashi'],'練馬区':['练马区','Nerima'],'足立区':['足立区','Adachi'],'葛飾区':['葛饰区','Katsushika'],'江戸川区':['江户川区','Edogawa']};
 const wardName = w => WARD[w] ? [WARD[w][0], w, WARD[w][1]][lang] : w;
 const PR = 2;   // 图标按两倍像素画，手机上不发虚
-function drawIcon(shape, tier, st){
+function drawIcon(shape, tier, st, dashed){
   const D = shape === 'circle' ? {1:26, 2:22, 3:21}[tier] : 17;
   const cv = document.createElement('canvas'); cv.width = cv.height = D * PR;
   const g = cv.getContext('2d'); g.scale(PR, PR); const m = D / 2;
   g.lineWidth = 1.5; g.strokeStyle = st.edge; g.fillStyle = st.fill;
-  if (shape === 'circle') {
+  if (shape === 'circle' && dashed) {   // 存续不明、已停止开放或已迁走：虚线圈
+    g.beginPath(); g.arc(m, m, m - 0.3, 0, 7); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();
+    g.setLineDash([2.6, 2.2]); g.lineWidth = 1.7; g.strokeStyle = '#555'; g.beginPath(); g.arc(m, m, m - 2, 0, 7); g.stroke(); g.setLineDash([]);
+    g.beginPath(); g.arc(m, m, 2.6, 0, 7); g.fillStyle = st.edge; g.fill();
+  } else if (shape === 'circle') {
     g.beginPath(); g.arc(m, m, m - 0.3, 0, 7); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill();
     const R = m - 1.6, core = {1:R, 2:R * 0.5, 3:R * 0.34}[tier];
     for (let i = tier - 1; i >= 1; i--) { g.beginPath(); g.arc(m, m, core + i * (R - core) / (tier - 1), 0, 7); g.stroke(); }
@@ -173,17 +178,18 @@ const UI = {
   web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],
   search:['搜景点、寺社、地址…','スポット・寺社・住所を検索…','Search places or addresses…'],
   none:['没找到','見つかりません','No match'],
-  tabs:[['景点','步行路线','我的清单'],['スポット','散策ルート','マイリスト'],['Places','Walks','My list']],
+  tabs:[['景点','步行路线','做海报'],['スポット','散策ルート','ポスター'],['Places','Walks','Poster']],
   guideOnly:['只看有实拍导览的','写真ガイドありのみ','Only places with a photo guide'],
-  fav:['☆ 收藏','☆ 保存','☆ Save'], faved:['★ 已收藏','★ 保存済み','★ Saved'],
+  gsave:['存到 Google 地图','Google マップに保存','Save in Google Maps'],
+  fav:['＋ 放进海报','＋ ポスターに入れる','＋ Add to poster'], faved:['✓ 已放进海报','✓ ポスターに追加済み','✓ In your poster'],
   report:['信息有误？告诉我们','情報の誤りを報告','Spotted an error? Tell us'],
-  favEmpty:['还没有收藏。点地图上的景点，在卡片里点「☆ 收藏」。','まだありません。地図のスポットを開き「☆ 保存」を押してください。','Nothing saved yet. Open a place on the map and tap “☆ Save”.'],
-  favSort:['按顺路重排','近い順に並べ替え','Sort into a walking order'], favNav:['用 Google 地图按顺序步行导航','Google マップで順番に徒歩ナビ','Walk them in order on Google Maps'],
-  favPart:['第 {n} 段','{n} 区間目','Leg {n}'], favShare:['复制清单链接','リストのリンクをコピー','Copy list link'], favClear:['清空','すべて削除','Clear'],
-  copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已加入清单 · 点红色按钮可做成海报','マイリストに追加 · 赤いボタンでポスターにできます','Saved · tap the red button to make a poster'],mkFav:['用 {n} 处收藏做海报','保存した {n} か所でポスター','Poster of my {n} spots'],mkRoute:['做成这条路线的海报','このルートをポスターに','Make a poster of this walk'],
+  favEmpty:['挑几个景点，做成一张自己的海报：点地图上的景点，在卡片里点「＋ 放进海报」。想收藏地点，用卡片里的「存到 Google 地图」。','好きなスポットを選んで、自分だけのポスターを作れます。地図のスポットを開き「＋ ポスターに入れる」を押してください。場所の保存は「Google マップに保存」から。','Pick a few places and turn them into your own poster: open a place and tap “＋ Add to poster”. To save a place, use “Save in Google Maps”.'],
+  favSort:['按顺路重排','近い順に並べ替え','Sort into a walking order'],
+  favShare:['复制链接','リンクをコピー','Copy link'], favClear:['清空','すべて削除','Clear'],
+  copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已放进海报 · 点红色按钮出图','ポスターに追加 · 赤いボタンで作成','Added · tap the red button to make it'],mkFav:['用这 {n} 处做海报','この {n} か所でポスター','Poster of these {n} spots'],mkRoute:['做成这条路线的海报','このルートをポスターに','Make a poster of this walk'],
   routesIntro:['10 条两三小时的散步路线，串起附近有实拍导览的景点。连线是直线示意，实际走法看 Google 地图。','実写ガイドのあるスポットをつなぐ 2〜3 時間の散策ルート 10 本。線は直線の目安で、実際の道順は Google マップで。','Ten 2–3 hour walks linking nearby places that have photo guides. Lines are straight-line sketches; use Google Maps for the actual path.'],
   stops:['{n} 站 · 直线约 {km} km','{n} か所・直線約 {km} km','{n} stops · ~{km} km straight-line'],
-  routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],favPoster:['把收藏做成海报','保存したスポットでポスターを作る','Make a poster of my saved spots'],
+  routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],favPoster:['生成海报','ポスターを作る','Make the poster'],
 };
 const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
 const esc = s => String(s||'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -198,7 +204,7 @@ const saveFav = () => { try { localStorage.setItem('edo-fav', JSON.stringify(fav
 const narrow = () => innerWidth <= 600;
 
 // 点位数据和底图同时开始下载，不等底图加载完才去拿
-const DATA = Promise.all([fetch('points.json').then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json').then(r => r.json()).catch(() => [])]);
+const DATA = Promise.all([fetch('points.json', {cache:'no-cache'}).then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json', {cache:'no-cache'}).then(r => r.json()).catch(() => [])]);
 const map = new maplibregl.Map({
   container:'map', style:'vendor/style.json',
   bounds:[[139.672,35.636],[139.868,35.754]],
@@ -229,8 +235,10 @@ const useFallback = () => { if (mapReady || usedFallback) return; usedFallback =
 let gotTile = false;   // 收到过底图数据＝只是慢，不换备用
 let alive = false;   // 服务有回应
 map.on('data', e => { if (e.sourceId === 'openmaptiles' && e.sourceDataType === 'metadata') alive = true; if (e.sourceId === 'openmaptiles' && e.tile && e.tile.state === 'loaded') gotTile = true; });
-const fbTimer = setTimeout(() => { if (!alive && !gotTile) useFallback(); }, 10000), fbTimer2 = setTimeout(() => { if (!gotTile) useFallback(); }, 25000);
-map.on('load', () => { mapReady = true; clearTimeout(fbTimer); clearTimeout(fbTimer2); });
+// 只数页面真正在前台的秒数：后台标签里浏览器会暂停画面，不能算底图卡住
+let seenSec = 0;
+const fbTimer = setInterval(() => { if (document.hidden) return; seenSec++; if ((seenSec >= 10 && !alive && !gotTile) || (seenSec >= 25 && !gotTile)) { clearInterval(fbTimer); useFallback(); } }, 1000);
+map.on('load', () => { mapReady = true; clearInterval(fbTimer); });
 let srcErr = 0;
 map.on('error', e => { if (!mapReady && !usedFallback && !gotTile && (e.sourceId ? !e.tile || ++srcErr >= 3 : !alive)) { useFallback(); return; }
   const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
@@ -298,6 +306,7 @@ function issueUrl(p){
 function cardHtml(p){
   const dest = encodeURIComponent(p.dest);
   const dir = m => `https://www.google.com/maps/dir/?api=1&destination=${dest}&travelmode=${m}`;
+  const gsave = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${p.n[1]} 東京都${p.w}`);
   const st = STYLE[p.g === 'temple' || p.g === 'shrine' ? p.g : p.c] || STYLE.culture;
   const tierName = p.g === 'temple' || p.g === 'shrine' ? GROUPS[p.g].t[lang] : UI.tier[lang][p.t - 1];
   const thumb = p.img ? `<div class="thumb" style="background:${st.fill}"><img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()"></div>`
@@ -308,7 +317,7 @@ function cardHtml(p){
     <div class="meta">${esc(wardName(p.w))} · ${esc(tierName)}${p.g==='main'||p.g==='extra' ? ' · ' + CAT_NAME[p.c][lang] : ''}</div>
     ${p.note !== undefined && notes[p.note] ? `<div class="note">${esc(notes[p.note][lang])}</div>` : ''}
     ${p.guide ? `<div class="go">${UI.go[lang]}</div>` : ''}
-    <div class="links"><button type="button" class="fav${isFav ? ' on' : ''}">${isFav ? UI.faved[lang] : UI.fav[lang]}</button>${p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>` : ''}<a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a><a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a></div>
+    <div class="links"><a class="gsave" href="${gsave}" target="_blank" rel="noopener">${UI.gsave[lang]} ↗</a><button type="button" class="fav${isFav ? ' on' : ''}">${isFav ? UI.faved[lang] : UI.fav[lang]}</button>${p.web ? `<a href="${esc(p.web)}" target="_blank" rel="noopener">${UI.web[lang]} ↗</a>` : ''}<a href="${dir('transit')}" target="_blank" rel="noopener">${UI.transit[lang]} ↗</a><a href="${dir('walking')}" target="_blank" rel="noopener">${UI.walk[lang]} ↗</a></div>
     <a class="report" href="${esc(issueUrl(p))}" target="_blank" rel="noopener">${UI.report[lang]}</a></div></div>`;
 }
 let cardPopup = null, cardKey = '';
@@ -318,7 +327,7 @@ function showCard(i){
   if (cardPopup && cardPopup.isOpen() && cardKey === key) { openGuide(guideUrl(p)); return; }   // 再点一次同一个图标：进导览
   cardPopup?.remove();
   cardKey = key;
-  cardPopup = new maplibregl.Popup({offset:14, maxWidth:'260px', className:'mini'}).setLngLat([p.p[1], p.p[0]]).setHTML(cardHtml(p)).addTo(map);
+  cardPopup = new maplibregl.Popup({offset:14, maxWidth:'260px', className:'mini', focusAfterOpen:false}).setLngLat([p.p[1], p.p[0]]).setHTML(cardHtml(p)).addTo(map);
   const card = cardPopup.getElement().querySelector('.card');
   card.addEventListener('click', e => {
     const fb = e.target.closest('.fav');
@@ -330,7 +339,7 @@ function showCard(i){
 function go(i){
   const p = pts[i];
   if ((p.g === 'temple' || p.g === 'shrine') && !on[p.g]) setGroup(p.g, true);
-  map.flyTo({center:[p.p[1], p.p[0]], zoom:Math.max(map.getZoom(), 16), offset: narrow() ? [0, -90] : [120, 0]});
+  map.flyTo({center:[p.p[1], p.p[0]], zoom:Math.max(map.getZoom(), 16), offset: narrow() ? [0, 40] : [120, 190]});
   showCard(i);
   if (narrow()) setFold(true);
 }
@@ -384,10 +393,8 @@ function drawFav(){
   const el = document.getElementById('tab-fav'); if (!pts.length) return;
   const list = fav.map(k => keyIndex.get(k)).filter(i => i !== undefined);
   if (!list.length) { el.innerHTML = `<p class="sub">${UI.favEmpty[lang]}</p>`; return; }
-  const links = navLinks(list.map(i => pts[i]));
   el.innerHTML = `<ul class="list">${list.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}<small>${esc(wardName(pts[i].w))}</small></span><button class="x" data-k="${esc(keyOf(pts[i]))}" aria-label="remove">×</button></li>`).join('')}</ul>
-    <div class="btns"><a class="poster" href="poster/?lang=${['zh','ja','en'][lang]}&fav=${fav.map(encodeURIComponent).join(',')}">${UI.favPoster[lang]}</a></div><div class="btns"><button id="favSort">${UI.favSort[lang]}</button><button id="favShare">${UI.favShare[lang]}</button><button id="favClear">${UI.favClear[lang]}</button></div>
-    <div class="sub">${UI.favNav[lang]}</div><div class="btns">${links.map((u, n) => `<a href="${u}" target="_blank" rel="noopener">${links.length > 1 ? fmt(UI.favPart[lang], {n:n+1}) : 'Google Maps'} ↗</a>`).join('')}</div>`;
+    <div class="btns"><a class="poster" href="poster/?lang=${['zh','ja','en'][lang]}&fav=${fav.map(encodeURIComponent).join(',')}">${UI.favPoster[lang]}</a></div><div class="btns"><button id="favSort">${UI.favSort[lang]}</button><button id="favShare">${UI.favShare[lang]}</button><button id="favClear">${UI.favClear[lang]}</button></div>`;
   el.querySelectorAll('li').forEach(li => li.onclick = e => { if (e.target.closest('.x')) { fav.splice(fav.indexOf(e.target.dataset.k), 1); saveFav(); drawFav(); drawTabs(); } else go(+li.dataset.i); });
   document.getElementById('favSort').onclick = () => { fav = nearestOrder(list.map(i => pts[i]), here).map(keyOf); saveFav(); drawFav(); };
   document.getElementById('favClear').onclick = () => { fav = []; saveFav(); drawFav(); drawTabs(); };
@@ -433,21 +440,21 @@ map.on('load', async () => {
   baseLabels = map.getStyle().layers.filter(l => l.type === 'symbol' && l.layout && l.layout['text-field'] && !l.id.includes('shield')).map(l => l.id);
   const [P, R, N] = await DATA;
   pts = P; notes = N;
-  pts.forEach((p, i) => { p.c = CAT_MERGE[p.c] || p.c; keyIndex.set(keyOf(p), i); });
+  pts.forEach((p, i) => { p.c = CAT_MERGE[p.c] || p.c; keyIndex.set(keyOf(p), i); (p.al || []).forEach(k => keyIndex.set(k, i)); });
   routes = R.map(r => ({...r, idx: r.stops.map(k => keyIndex.get(k)).filter(i => i !== undefined)})).filter(r => r.idx.length > 1);
   const by = {};
   pts.forEach((p, i) => (by[p.g === 'main' || p.g === 'extra' ? 'main' + p.t : p.g] ||= []).push(i));
   const addIcon = (id, cv) => map.addImage(id, cv.getContext('2d').getImageData(0, 0, cv.width, cv.height), {pixelRatio:PR});
-  for (const t of [1,2,3]) for (const c of CATS) addIcon(`c${t}-${c}`, drawIcon('circle', t, STYLE[c]));
+  for (const t of [1,2,3]) for (const c of CATS) { addIcon(`c${t}-${c}`, drawIcon('circle', t, STYLE[c])); addIcon(`x${t}-${c}`, drawIcon('circle', t, STYLE[c], true)); }
   for (const g of Object.keys(GROUPS)) addIcon('g-' + g, drawIcon(GROUPS[g].shape, 3, STYLE[g]));
   for (const name of ['temple','shrine','main3','main2','main1']) {
     map.addSource(name, {type:'geojson', data:{type:'FeatureCollection', features:(by[name]||[]).map(i => { const p = pts[i]; return {type:'Feature',
-      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{i, c:p.c, n0:p.n[0], n1:p.n[1], n2:p.n[2], ...(p.guide ? {guide:p.guide} : {})}}; })}});
+      geometry:{type:'Point', coordinates:[p.p[1], p.p[0]]}, properties:{i, x:p.x ? 'x' : 'c', c:p.c, n0:p.n[0], n1:p.n[1], n2:p.n[2], ...(p.guide ? {guide:p.guide} : {})}}; })}});
     const main = name.startsWith('main'), t = main ? +name.slice(4) : 3;
     map.addLayer({id:'pt-' + name, type:'symbol', source:name,
       minzoom: fadeOf(name)?.[0] ?? 0,
       layout:{visibility: main || on[name] ? 'visible' : 'none',
-        'icon-image': main ? ['concat', 'c' + t + '-', ['match', ['get','c'], CATS, ['get','c'], 'culture']] : 'g-' + name,
+        'icon-image': main ? ['concat', ['get','x'], t + '-', ['match', ['get','c'], CATS, ['get','c'], 'culture']] : 'g-' + name,
         'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.62, 12, 0.8, 15, 1, 18, 1.25],
         'icon-allow-overlap': true, 'icon-ignore-placement': true,
         'text-field': labelField(main ? LABEL_ZOOM[t] : LABEL_ZOOM.toggle), 'text-font':['Noto Sans Regular'],
