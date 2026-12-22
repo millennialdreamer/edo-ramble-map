@@ -117,13 +117,13 @@
 <script>
 const GUIDE = 'https://millennialdreamer.github.io/edo-ramble-guides/';
 const ISSUE = 'https://github.com/millennialdreamer/edo-ramble-guides/issues/new';
-// 缩放分级：全市看一级，区级（13）加二级，町级（15）加三级；低一级的始终保留
-const TIER_MIN_ZOOM = {1:0, 2:13, 3:15};
 const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社：勾选后放大到这一级才出现，不勾选永远不显示
 // 渐显：低一级的点随放大从全透明过渡到完全显示 [开始出现, 完全显示]
-const FADE = {2:[12.2,13.2], 3:[14,15.2], toggle:[13.4,14.4]};
+// 手机屏幕小、初始缩得更远，所以出现得更早：大约放大一次见推荐，三次见顺路
+const FADE = innerWidth < 640 ? {2:[11,12], 3:[13,14], toggle:[13.4,14.4]} : {2:[11.9,12.8], 3:[13.3,14.3], toggle:[13.4,14.4]};
+const TIER_MIN_ZOOM = {1:0, 2:FADE[2][0] + 0.3, 3:FADE[3][0] + 0.3};   // 提示条和「看多细」跟着变的时机
 const fadeOf = name => name === 'main1' ? null : name.startsWith('main') ? FADE[+name.slice(4)] : FADE.toggle;
-const fadeIn = (a, b) => ['interpolate', ['linear'], ['zoom'], a, 0, b, 1];
+const fadeIn = (a, b) => ['interpolate', ['linear'], ['zoom'], a, 0, a + (b - a) * 0.3, 0.45, b, 1];   // 先快后慢，一露头就看得见
 const STYLE = {
   art:{fill:'#FFE58F',edge:'#D4A82A'}, culture:{fill:'#AACCF2',edge:'#5B8DC6'}, nature:{fill:'#BCE3B5',edge:'#5FA35A'},
   temple:{fill:'#D6D6D6',edge:'#8A8A8A'}, shrine:{fill:'#F6B0B0',edge:'#C65C5C'},
@@ -279,7 +279,7 @@ function drawFilters(){
     Object.entries(GROUPS).map(([g, v]) => tile(`data-g="${g}" style="--c:${STYLE[g].fill};--e:${STYLE[g].edge}"`, on[g], iconUrl(v.shape, 3, STYLE[g], 15), v.t[lang], n(p => p.g === g))).join('') + `</div><p class="sub">${UI.moreHint[lang]}</p>`;
   document.querySelectorAll('#cats .tile').forEach(b => b.onclick = () => { cats[b.dataset.c] = !cats[b.dataset.c]; applyFilter(); drawFilters(); });
   document.getElementById('guideOnly').onchange = e => { guideOnly = e.target.checked; applyFilter(); drawFilters(); };
-  document.querySelectorAll('#legend button').forEach(b => b.onclick = () => map.easeTo({zoom:{1:Math.min(map.getZoom(), 11.5), 2:13.4, 3:15.3}[b.dataset.t]}));
+  document.querySelectorAll('#legend button').forEach(b => b.onclick = () => map.easeTo({zoom:{1:Math.min(map.getZoom(), 11.5), 2:FADE[2][1] + 0.1, 3:FADE[3][1] + 0.1}[b.dataset.t]}));
   document.querySelectorAll('#layers .tile').forEach(b => b.onclick = () => { const g = b.dataset.g; setGroup(g, !on[g]); if (on[g] && map.getZoom() < TOGGLE_MIN_ZOOM) toast(UI.zoomIn[lang]); });
   drawSteps();
 }
