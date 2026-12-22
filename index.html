@@ -82,7 +82,7 @@
   .card .note{background:#fff7e0;border-radius:6px;padding:4px 6px;margin:4px 0;font-size:12px}
   .card .go{margin-top:5px;color:#8b3327;font-weight:600}
   .card .links a,.card .links button{display:inline-block;margin:5px 10px 0 0;color:#1a73e8;text-decoration:none;border:0;background:none;padding:0;font:inherit;cursor:pointer}
-  .card .links .gsave{font-weight:600}
+  .card .links .gsave{font-weight:600} .btns a.gl{font-weight:600}
   .card .links .fav.on{color:#c98a00}
   .card .report{display:block;margin-top:6px;font-size:11.5px;color:#999;text-decoration:none}
   #mk{position:absolute;top:12px;right:12px;z-index:6;display:none;background:#c23b26;color:#fff;border-radius:22px;padding:0 16px;height:44px;line-height:44px;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
@@ -189,6 +189,7 @@ const UI = {
   copied:['已复制链接','リンクをコピーしました','Link copied'], saved:['已放进海报 · 点红色按钮出图','ポスターに追加 · 赤いボタンで作成','Added · tap the red button to make it'],mkFav:['用这 {n} 处做海报','この {n} か所でポスター','Poster of these {n} spots'],mkRoute:['做成这条路线的海报','このルートをポスターに','Make a poster of this walk'],
   routesIntro:['10 条两三小时的散步路线，串起附近有实拍导览的景点。连线是直线示意，实际走法看 Google 地图。','実写ガイドのあるスポットをつなぐ 2〜3 時間の散策ルート 10 本。線は直線の目安で、実際の道順は Google マップで。','Ten 2–3 hour walks linking nearby places that have photo guides. Lines are straight-line sketches; use Google Maps for the actual path.'],
   stops:['{n} 站 · 直线约 {km} km','{n} か所・直線約 {km} km','{n} stops · ~{km} km straight-line'],
+  routeSave:['整条存进我的 Google 地图','ルートごと Google マップに保存','Save the whole walk to Google Maps'],
   routeNav:['用 Google 地图步行导航这条线','このルートを Google マップで徒歩ナビ','Walk this route on Google Maps'], routeExit:['← 全部路线','← ルート一覧','← All walks'], poster:['生成这条路线的海报','このルートのポスターを作る','Make a poster of this walk'],favPoster:['生成海报','ポスターを作る','Make the poster'],
 };
 const LEVEL = z => z < TIER_MIN_ZOOM[2] ? 1 : z < TIER_MIN_ZOOM[3] ? 2 : 3;
@@ -204,7 +205,7 @@ const saveFav = () => { try { localStorage.setItem('edo-fav', JSON.stringify(fav
 const narrow = () => innerWidth <= 600;
 
 // 点位数据和底图同时开始下载，不等底图加载完才去拿
-const DATA = Promise.all([fetch('points.json', {cache:'no-cache'}).then(r => r.json()), fetch('routes.json').then(r => r.json()).catch(() => []), fetch('notes.json', {cache:'no-cache'}).then(r => r.json()).catch(() => [])]);
+const DATA = Promise.all([fetch('points.json', {cache:'no-cache'}).then(r => r.json()), fetch('routes.json', {cache:'no-cache'}).then(r => r.json()).catch(() => []), fetch('notes.json', {cache:'no-cache'}).then(r => r.json()).catch(() => [])]);
 const map = new maplibregl.Map({
   container:'map', style:'vendor/style.json',
   bounds:[[139.672,35.636],[139.868,35.754]],
@@ -410,7 +411,7 @@ function drawRoutes(){
     const r = activeRoute, list = r.idx.map(i => pts[i]), links = navLinks(list);
     el.innerHTML = `<div class="btns"><button id="routeExit">${UI.routeExit[lang]}</button></div><b>${esc(r.t[lang])}</b><p class="sub">${esc(r.d[lang])}</p>
       <ul class="list">${r.idx.map((i, n) => `<li data-i="${i}"><span class="num">${n+1}</span><span class="t">${esc(nm(pts[i]))}</span></li>`).join('')}</ul>
-      <div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}</div><div class="btns"><a class="poster" href="poster/?r=${r.id}&lang=${['zh','ja','en'][lang]}">${UI.poster[lang]}</a></div>`;
+      ${r.g ? `<div class="btns"><a class="gl" href="${esc(r.g)}" target="_blank" rel="noopener">${UI.routeSave[lang]} ↗</a></div>` : ''}<div class="btns">${links.map(u => `<a href="${u}" target="_blank" rel="noopener">${UI.routeNav[lang]} ↗</a>`).join('')}</div><div class="btns"><a class="poster" href="poster/?r=${r.id}&lang=${['zh','ja','en'][lang]}">${UI.poster[lang]}</a></div>`;
     el.querySelectorAll('li').forEach(li => li.onclick = () => go(+li.dataset.i));
     document.getElementById('routeExit').onclick = () => showRoute(null);
     return;
