@@ -111,7 +111,8 @@ function hueOf(im){const cv=document.createElement('canvas');cv.width=cv.height=
 const hsl=(h,s,l,a=1)=>`hsla(${h.toFixed(0)},${(s*100).toFixed(0)}%,${(l*100).toFixed(0)}%,${a})`;
 function pal(im,mode){const {H,S,A}=hueOf(im);return mode==='dark'?{bg:hsl(H,S,.14),ink:hsl(H,.25,.93),sub:hsl(H,.15,.72),street:hsl(H,.2,.85),streetA:.32,water:hsl(205,.35,.32),park:hsl(110,.18,.22),acc:hsl(A,.78,.6),dark:true}
  :{bg:hsl(H,.22,.93),ink:hsl(H,.3,.13),sub:hsl(H,.15,.38),street:hsl(H,.3,.15),streetA:.55,water:hsl(205,.3,.72),park:hsl(100,.2,.83),acc:hsl(A,.72,.44),dark:false};}
-function mapLayer(c,d,G,R,p,o){c.save();c.beginPath();c.rect(...R);c.clip();c.fillStyle=p.bg;c.fillRect(...R);const P=proj(d,G,R[0],R[1],R[2],R[3],o.pad||.16,o.rot||0);
+function mapLayer(c,d,G,R,p,o){c.save();c.beginPath();c.rect(...R);c.clip();c.fillStyle=p.bg;c.fillRect(...R);const F0=o.fit||R,P=proj(d,G,F0[0],F0[1],F0[2],F0[3],o.pad||.16,o.rot||0);   // fit：路线只排进没被照片压住的那块
+
  fillAll(c,P,G.green,p.park);fillAll(c,P,G.water,p.water);strokeAll(c,P,G.ww,p.water,6);if(o.under)o.under(c,P,p);streets(c,P,G,p.street,p.streetA);if(o.over)o.over(c,P,p);
  if(o.dotted){c.setLineDash([1,11]);strokeAll(c,P,[d.walk],p.acc,8);c.setLineDash([]);}else{strokeAll(c,P,[d.walk],p.bg,15);strokeAll(c,P,[d.walk],p.acc,7);}
  stopsOnMap(c,P,d,R,p.acc,p.bg,p.ink,o.used||[]);c.restore();return P;}
@@ -136,8 +137,8 @@ function layoutB(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillSt
 // C：竖排大字 + 照片 + 地图（浅草）
 function layoutC(c,d,G,I,X,o){const im=I['f:'+o.photo],p=pal(im,o.mode);c.fillStyle=p.bg;c.fillRect(0,0,Wd,Ht);
  const pw=Wd-MG-250,ph=pw*im.height/im.width;c.drawImage(im,Wd-MG-pw,MG,pw,ph);c.fillStyle=p.ink;c.font=`900 200px ${F.old}`;c.textAlign='center';c.textBaseline='top';vtext(c,o.jt,MG+96,MG-8,200,1.0);
- const R=[Wd-MG-pw,MG+ph+24,pw,FOOT-24-(MG+ph+24)];const i2=I['f:'+o.im2],w2=260,h2=w2*i2.height/i2.width;mapLayer(c,d,G,R,p,{...o,pad:.08,used:[[R[0]-10,R[1]+R[2]*0-10,w2+20,h2+20]]});
- frame(c,i2,R[0],R[1],w2,h2,p,10);c.save();c.textAlign='left';c.textBaseline='alphabetic';c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),MG,MG+470);c.fillStyle=p.sub;c.font=`400 17px ${F.ar}`;c.fillText(d.km+' km',MG,MG+500);c.fillText(d.min+' min',MG,MG+524);
+ const R=[Wd-MG-pw,MG+ph+24,pw,FOOT-24-(MG+ph+24)];const i2=I['f:'+o.im2],w2=260,h2=w2*i2.height/i2.width;mapLayer(c,d,G,R,p,{...o,pad:.08,used:[[R[0]-10,R[1]+R[3]-h2-10,w2+20,h2+20]]});
+ frame(c,i2,R[0],R[1]+R[3]-h2,w2,h2,p,10);c.save();c.textAlign='left';c.textBaseline='alphabetic';c.font=`600 22px ${F.ar}`;c.fillStyle=p.acc;c.fillText(enName(d).toUpperCase(),MG,MG+470);c.fillStyle=p.sub;c.font=`400 17px ${F.ar}`;c.fillText(d.km+' km',MG,MG+500);c.fillText(d.min+' min',MG,MG+524);
  c.fillStyle=p.ink;d.stops.forEach((s,i)=>{const tx=`${i+1}　${s.n}`;let fs=20;do{c.font=`400 ${fs}px ${F.serif}`;fs--;}while(c.measureText(tx).width>Wd-MG-pw-MG-12&&fs>16);c.fillText(tx,MG,MG+580+i*36);});c.restore();
  c.fillStyle=p.sub;c.font=`400 15px ${F.sans}`;c.textAlign='left';c.fillText(capOf(),Wd-MG-pw,MG+ph+16);footer(c,d,p.ink);}
 
@@ -146,7 +147,7 @@ function yanaka(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.yanaka[0][0],mode:'light'
  under:(c,P,p)=>{c.globalAlpha=.45;fillAll(c,P,G.rel,p.acc);c.globalAlpha=1;}});}
 function roppongi(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.roppongi[0][0],mode:'dark',jt:'六本木',side:'right',cap:'国立新美术馆',rot:-.12,dotted:true,
  over:(c,P,p)=>{c.globalAlpha=.12;fillAll(c,P,G.bld,p.ink);c.globalAlpha=1;Object.values(G.stopfp).forEach(poly=>{path(c,P,poly);c.fillStyle=p.acc;c.fill();});const t=['nact','suntory','mori'].map(id=>d.stops.find(s=>s.id===id)).filter(Boolean);c.strokeStyle=p.acc;c.lineWidth=2.5;path(c,P,t.map(s=>s.p));c.stroke();}});}
-function nihonbashi(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.nihonbashi[0][0],mode:'dark',jt:'日本橋',side:'left',cap:'日本桥川游船码头',pad:.14,
+function nihonbashi(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.nihonbashi[0][0],mode:'dark',jt:'日本橋',side:'left',cap:'日本桥川游船码头',pad:.1,fit:[0,0,Wd,850],
  over:(c,P,p)=>{const O=P([139.77405,35.68381]);c.strokeStyle=p.sub;c.setLineDash([2,7]);c.lineWidth=1.2;c.font=`600 16px ${F.ar}`;c.fillStyle=p.sub;c.textAlign='left';c.textBaseline='alphabetic';
   for(let m=250;m<=1500;m+=250){const r=m/P.mpp;c.beginPath();c.arc(O[0],O[1],r,0,7);c.stroke();c.fillText(m>=1000?(m/1000)+' km':m+' m',O[0]+r*.707+6,O[1]-r*.707);}c.setLineDash([]);c.beginPath();c.arc(O[0],O[1],6,0,7);c.fill();}});}
 function kagurazaka(c,d,G,I,X){layoutA(c,d,G,I,X,{photo:PK.kagurazaka[0][0],mode:'light',jt:'神楽坂',side:'right',cap:'神乐坂的石阶小巷',pad:.2,

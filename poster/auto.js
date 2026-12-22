@@ -2,7 +2,7 @@
 // 规则（boss 12-18 定）：分数＝级别分(1级4/2级2/3级1)×标签修正(历史.85 人文1.05 自然1.1 艺术1.15 购物1.15)×附带点.75；
 // 按地图上的三大类（艺术/人文·历史/自然·庭园）判主题：≥65% 纯主题，45–65% 且第二≥25% 主副双题，其余城市漫游。
 (()=>{
-const KEYS=((location.search.match(/[?&]fav=([^&]*)/)||[])[1]||'').split(',').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}}).filter(Boolean);if(!KEYS.length)return;
+const KEYS=((location.search.match(/[?&]fav=([^&]*)/)||[])[1]||'').split(',').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}}).reduce((o,x)=>{if(/^1[34]\d(\.\d+)?$/.test(x)&&/^3\d(\.\d+)?$/.test(o[o.length-1]||''))o[o.length-1]+=','+x;else if(x)o.push(x);return o;},[]);if(!KEYS.length)return;
 const W={1:4,2:2,3:1},IC={history:.85,culture:1.05,nature:1.1,art:1.15,shop:1.15},CAT3=c=>c==='history'||c==='shop'?'culture':c;
 const LI={zh:0,ja:1,en:2}[LANG];
 const TH={art:{zh:'艺术',ja:'アート',en:'Art'},culture:{zh:'人文·历史',ja:'歴史・文化',en:'History & culture'},nature:{zh:'自然·庭园',ja:'自然・庭園',en:'Nature & gardens'}};
@@ -21,8 +21,8 @@ function pip(pt,poly){let ins=false;for(let i=0,j=poly.length-1;i<poly.length;j=
 // ===== 1. 读资料、清洗 =====
 async function prepare(){
  const [PTS,META,NOTES]=await Promise.all([J('../points.json'),J('data/pts.json'),J('../notes.json')]);
- const idx=new Map(PTS.map(p=>[p.guide||p.p.join(','),p]));
- let sel=[...new Set(KEYS)].map(k=>idx.get(k)).filter(Boolean).map(p=>{const m=(p.guide&&META[p.guide])||{};const note=Number.isInteger(p.note)&&NOTES[p.note]?NOTES[p.note][LI]:'';
+ const idx=new Map(PTS.flatMap(p=>[p.guide||p.p.join(','),...(p.al||[])].map(k=>[k,p])));
+ let sel=[...new Set(KEYS.map(k=>idx.get(k)).filter(Boolean))].map(p=>{const m=(p.guide&&META[p.guide])||{};const note=Number.isInteger(p.note)&&NOTES[p.note]?NOTES[p.note][LI]:'';
   const town=/^东京/.test(p.a||'')?'':((p.a||'').split(p.w)[1]||'').replace(/\s+/g,'').replace(/([0-9０-９]|[一二三四五六七八九十]+丁目|番地|-).*$/,'');
   return {town,key:p.guide||p.p.join(','),p:[p.p[1],p.p[0]],name:p.n[LI]||p.n[1],ja:p.n[1],en:p.n[2],t:p.t,c:p.c,c3:CAT3(p.c),g:p.g,w:p.w,meta:m,
    closed:/^(已停止开放|已迁离|存续待确认|公開終了|移転|存続未確認|Closed|Moved|Status unconfirmed)/.test(note),same:/^(同一处还可看|同じ場所で|Also here)/.test(note)?note:'',
@@ -143,7 +143,7 @@ function placeTitle(sel,G){
  enClean=x=>(x||'').replace(/\s*\d+-chome$/i,'');
  // 大范围：起点一带 — 终点一带
  const span=hav([Math.min(...sel.map(s=>s.p[0])),Math.min(...sel.map(s=>s.p[1]))],[Math.max(...sel.map(s=>s.p[0])),Math.max(...sel.map(s=>s.p[1]))]);
- if(span>4){const best=s0=>{let b=null;G.names.forEach(x=>{const n=norm(x.n);if(!n||W.has(n)||n==='東京'||n.length>8)return;const d=hav(s0.p,x.p);if(!b||d<b[0])b=[d,n,x.en];});return b;};const a=best(sel[0]),z=best(sel[sel.length-1]);if(a&&z&&a[1]!==z[1])return {ja:a[1]+' — '+z[1],en:enClean(a[2])+' — '+enClean(z[2])};}
+ if(span>4){const best=s0=>{let b=null;G.names.forEach(x=>{const n=norm(x.n);if(!n||W.has(n)||n==='東京'||n.length>8||/[区市県]$/.test(n))return;const d=hav(s0.p,x.p);if(!b||d<b[0])b=[d,n,x.en];});return b;};const a=best(sel[0]),z=best(sel[sel.length-1]);if(a&&z&&a[1]!==z[1])return {ja:a[1]+' — '+z[1],en:enClean(a[2])+' — '+enClean(z[2])};}
  if(r[1]&&r[1][1]>=r[0][1]*.75&&!r[0][0].includes(r[1][0])&&!r[1][0].includes(r[0][0])){const a=[r[0],r[1]].sort((x,y)=>{const px=G.names.find(q=>norm(q.n)===x[0]).p,py=G.names.find(q=>norm(q.n)===y[0]).p;return (sel[0]&&hav(sel[0].p,px)-hav(sel[0].p,py))||0;});return {ja:a[0][0]+'・'+a[1][0],en:enClean(en[a[0][0]])+(en[a[1][0]]?' · '+enClean(en[a[1][0]]):'')};}
  return {ja:r[0][0],en:enClean(en[r[0][0]])};}
 function titleOf(sel){
@@ -160,7 +160,8 @@ function titleOf(sel){
 }
 function stats(d){const n=d.all.length,km=d.km,min=Math.round(km/4.5*60/5)*5,free=d.all.filter(s=>s.meta.fee==='free').length;
  const kmS=km<10?km.toFixed(1):Math.round(km);const parts=n>1?[TL(`${n} 处`,`${n} か所`,`${n} stops`)]:[];
- if(n>1)parts.push(TL(`${kmS} 公里`,`${kmS} km`,`${kmS} km`),TL(`步行约 ${min} 分钟`,`徒歩約 ${min} 分`,`about ${min} min on foot`));
+ if(n>1&&km>15){const w=new Set(d.all.map(s=>s.w)).size;if(w>1)parts.push(TL(`分布在 ${w} 个区`,`${w} つの区`,`across ${w} wards`),TL('适合分几天去','数日に分けて','best over a few days'));}
+ else if(n>1)parts.push(TL(`${kmS} 公里`,`${kmS} km`,`${kmS} km`),TL(`步行约 ${min} 分钟`,`徒歩約 ${min} 分`,`about ${min} min on foot`));
  if(free)parts.push(TL(`${free} 处免费`,`${free} か所無料`,`${free} free`));return parts;}
 
 // ===== 7. 配色：有照片取照片色，没有用各主题预设 =====
