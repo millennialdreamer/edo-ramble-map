@@ -21,24 +21,45 @@
 .maplibregl-ctrl-geolocate:disabled{pointer-events:none}
   html,body,#map{margin:0;height:100%;font-family:-apple-system,"PingFang SC","Hiragino Sans",sans-serif}
   #loading{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;background:#f2efe9;color:#666;font-size:14px}
-  #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.18);font-size:13px;width:272px;display:flex;flex-direction:column;max-height:calc(100% - 24px)}
-  #bar{display:flex;align-items:center;gap:6px;padding:8px 10px 4px}
-  #bar h1{font-size:14px;margin:0;flex:1;white-space:nowrap}
-  #bar select{font-size:12px}
-  #fold{border:0;background:#f1f1f1;border-radius:6px;width:28px;height:24px;font-size:13px;cursor:pointer}
-  #search{position:relative;padding:4px 10px}
-  #q{width:100%;box-sizing:border-box;font-size:14px;padding:6px 8px;border:1px solid #ccc;border-radius:7px}
+  #panel{position:absolute;top:12px;left:12px;z-index:5;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.16);font-size:13px;width:304px;display:flex;flex-direction:column;max-height:calc(100% - 24px)}
+  #bar{display:flex;align-items:center;gap:6px;padding:12px 8px 6px 14px}
+  #bar h1{font-size:15px;letter-spacing:.02em;margin:0;flex:1;white-space:nowrap;color:#202124}
+  #bar h1 small{font-size:11.5px;font-weight:400;color:#80868b;margin-left:6px;letter-spacing:0}
+  #lang{display:flex;background:#f1f3f4;border-radius:8px;padding:2px}
+  #lang button{border:0;background:none;border-radius:6px;min-width:28px;height:26px;padding:0 5px;font-size:12px;color:#5f6368;cursor:pointer}
+  #lang button.on{background:#fff;color:#202124;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+  #fold{border:0;background:none;color:#5f6368;border-radius:8px;width:30px;height:30px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  #fold:hover{background:#f1f3f4}
+  #fold svg{transition:transform .2s} #panel:not(.folded) #fold svg{transform:rotate(180deg)}
+  #tab-layers h2{font-size:12.5px;font-weight:600;color:#3c4043;margin:14px 0 7px}
+  #tab-layers>div:first-child h2{margin-top:6px}
+  #tab-layers .sub{line-height:1.5;margin:6px 0 0;font-size:11.5px;color:#80868b}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px} .tiles.two{grid-template-columns:repeat(2,1fr)}
+  .tile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 7px;border:1px solid #e3e6e8;border-radius:10px;background:#fff;font:inherit;color:#5f6368;cursor:pointer}
+  .two .tile{flex-direction:row;justify-content:center;gap:6px;padding:0;height:40px}
+  .tile b{font-size:13px;font-weight:500} .tile small{font-size:11px;color:#9aa0a6} .tile img{opacity:.45}
+  .tile.on{background:color-mix(in srgb,var(--c) 32%,#fff);border-color:var(--e);color:#202124} .tile.on b{font-weight:600} .tile.on img{opacity:1} .tile.on small{color:#5f6368}
+  .steps{display:flex;border:1px solid #e3e6e8;border-radius:10px;overflow:hidden}
+  .steps button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;height:40px;padding:0 2px;border:0;border-left:1px solid #e3e6e8;background:#fff;font:inherit;color:#5f6368;cursor:pointer}
+  .steps button:first-child{border-left:0} .steps b{font-size:12.5px;font-weight:500;white-space:nowrap} .steps img{opacity:.4}
+  .steps button.on{background:#eef1f4;color:#202124} .steps button.on b{font-weight:600} .steps button.on img{opacity:1}
+  .tab label.sw{display:flex;align-items:center;margin:4px 0 0;min-height:38px;color:#3c4043;cursor:pointer} .sw span{flex:1}
+  .sw input{position:absolute;opacity:0;width:1px;height:1px} .sw i{flex:none;width:34px;height:20px;border-radius:10px;background:#cfd4d9;position:relative;transition:background .15s}
+  .sw i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .15s}
+  .sw input:checked+i{background:#8b3327} .sw input:checked+i::after{transform:translateX(14px)}
+  .sw input:focus-visible+i,.tile:focus-visible,.steps button:focus-visible{outline:2px solid #1a73e8;outline-offset:1px}
+  #search{position:relative;padding:4px 14px}
+  #q{width:100%;box-sizing:border-box;font-size:14px;padding:9px 12px;border:1px solid transparent;border-radius:10px;background:#f1f3f4;outline:0}
+  #q:focus{background:#fff;border-color:#8b3327}
   #hits{list-style:none;margin:4px 0 0;padding:0;max-height:260px;overflow:auto}
   #hits li,.list li{padding:6px 4px;border-bottom:1px solid #f0f0f0;cursor:pointer;line-height:1.35}
   #hits li:hover,.list li:hover{background:#f7f5ef}
   #hits small,.list small{color:#888;display:block}
-  #tabs{display:flex;gap:4px;padding:4px 10px 0;border-bottom:1px solid #eee}
+  #tabs{display:flex;gap:4px;padding:4px 14px 0;border-bottom:1px solid #eee}
   #tabs button{flex:1;border:0;background:none;padding:6px 2px;font-size:12.5px;cursor:pointer;color:#666;border-bottom:2px solid transparent}
   #tabs button.on{color:#8b3327;border-bottom-color:#8b3327;font-weight:600}
-  .tab{padding:6px 12px 10px;overflow:auto}
+  .tab{padding:6px 14px 14px;overflow:auto}
   .tab label{display:flex;align-items:center;gap:6px;margin:4px 0;cursor:pointer}
-  #legend .row{display:flex;flex-wrap:wrap;gap:4px 10px;margin:2px 0 6px;color:#444}
-  #legend span{display:inline-flex;align-items:center;gap:4px}
   .tab img{flex:none}
   .sub{color:#888;font-size:12px;margin:6px 0 2px}
   .list{list-style:none;margin:4px 0;padding:0}
@@ -69,7 +90,7 @@
   @media (max-width:600px){
     #mk{top:auto;right:auto;left:12px;bottom:calc(112px + env(safe-area-inset-bottom))}
     #panel:not(.folded) ~ #mk{display:none!important}
-    #panel{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:52vh}
+    #panel{top:auto;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:62vh}
     #level{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
     .maplibregl-ctrl-bottom-right{bottom:calc(96px + env(safe-area-inset-bottom))}
     .maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-in,.maplibregl-ctrl-bottom-right .maplibregl-ctrl-zoom-out{display:none}
@@ -80,12 +101,12 @@
 <div id="map"></div>
 <div id="loading">地図を読み込み中… / 地图加载中… / Loading map…</div>
 <div id="panel">
-  <div id="bar"><h1>EDO RAMBLE · 東京23区</h1>
-    <select id="lang" aria-label="Language"><option value="0">中文</option><option value="1">日本語</option><option value="2">English</option></select>
-    <button id="fold" type="button" aria-expanded="true">▾</button></div>
+  <div id="bar"><h1>EDO RAMBLE<small>東京23区</small></h1>
+    <div id="lang" role="group" aria-label="Language"><button type="button" data-l="0">中</button><button type="button" data-l="1">日</button><button type="button" data-l="2">EN</button></div>
+    <button id="fold" type="button" aria-expanded="true" aria-label="menu"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   <div id="search"><input id="q" type="search" autocomplete="off"><ul id="hits"></ul></div>
   <div id="tabs"><button data-tab="layers" class="on"></button><button data-tab="routes"></button><button data-tab="fav"></button></div>
-  <div class="tab" id="tab-layers"><div id="legend"></div><div id="cats"></div><div id="layers"></div><div class="sub" id="hint"></div></div>
+  <div class="tab" id="tab-layers"><div id="cats"></div><div id="legend"></div><div id="layers"></div></div>
   <div class="tab" id="tab-routes" hidden></div>
   <div class="tab" id="tab-fav" hidden></div>
 </div>
@@ -105,6 +126,7 @@ const STYLE = {
 const CATS = ['art','culture','nature'];
 const CAT_MERGE = {history:'culture', shop:'culture'};   // 历史、商业并入人文，只分三类
 const CAT_NAME = {art:['艺术','アート','Art'],culture:['人文·历史','歴史・文化','History & culture'],nature:['自然·庭园','自然・庭園','Nature & gardens']};
+const CAT_SHORT = {art:['艺术','アート','Art'],culture:['人文','歴史文化','Culture'],nature:['自然','自然','Nature']};
 const GROUPS = {temple:{shape:'square',t:['寺院','寺院','Temples']},shrine:{shape:'triangle',t:['神社','神社','Shrines']}};
 const WARD = {'千代田区':['千代田区','Chiyoda'],'中央区':['中央区','Chūō'],'港区':['港区','Minato'],'新宿区':['新宿区','Shinjuku'],'文京区':['文京区','Bunkyō'],
   '台東区':['台东区','Taitō'],'墨田区':['墨田区','Sumida'],'江東区':['江东区','Kōtō'],'品川区':['品川区','Shinagawa'],'目黒区':['目黑区','Meguro'],'大田区':['大田区','Ōta'],
@@ -137,15 +159,18 @@ const UI = {
   locFar:['你现在不在东京，地图留在东京','現在地は東京の外です。地図は東京のまま表示します','You are outside Tokyo, so the map stays on Tokyo'],
   locDenied:['定位没打开：请在浏览器设置里允许这个网站使用位置','位置情報がオフです。ブラウザの設定で許可してください','Location is off. Allow it for this site in your browser settings'],
   locFail:['暂时定位不到，请再点一次','現在地を取得できません。もう一度お試しください','Could not get your location. Please try again'],
-  hint:['寺院、神社勾选后放大到街区可见','寺院・神社はチェック後、街区まで拡大すると表示','Temples & shrines: tick, then zoom to street level'],
-  tier:[['一级','二级','三级'],['一級','二級','三級'],['Top','Notable','More']],
-  level:[['全市 · 一级景点','区 · 一级＋二级','町 · 全部等级'],['全市・一級','区・一級＋二級','町・全等級'],['City · top spots','Ward · top + notable','Street · all']],
+  secWhat:['看什么','何を見る','What to see'], secDepth:['看多细','どこまで見る','How much detail'], secMore:['街区里的小寺社','町なかの小さな寺社','Small local temples & shrines'],
+  depth:['地图放大，会自动显示更多。也可以直接点。','拡大すると自動で増えます。タップでも切り替えられます。','Zoom in and more appear, or tap a level.'],
+  moreHint:['有名的寺社大多已在「人文」里；这里是其余的，放大到街区才显示。','有名な寺社の多くは「歴史文化」に含まれます。ここはその他で、街区まで拡大すると表示。','Most famous ones are already under Culture. These are the rest, shown at street level.'],
+  zoomIn:['已打开，放大到街区就能看到','オンにしました。街区まで拡大すると表示されます','On. Zoom in to street level to see them'],
+  tier:[['必看','推荐','顺路'],['必見','おすすめ','ついでに'],['Must-see','Worth it','Nearby']],
+  level:[['正在显示：必看','正在显示：必看＋推荐','正在显示：全部景点'],['表示中：必見','表示中：必見＋おすすめ','表示中：すべて'],['Showing must-sees','Showing must-sees + worth it','Showing everything']],
   go:['轻点卡片 · 看实拍导览 →','カードをタップ · 写真ガイドへ →','Tap the card for the photo guide →'],
   web:['官网','公式サイト','Website'],transit:['公共交通','公共交通','Transit'],walk:['步行','徒歩','Walk'],
-  search:['搜景点、寺社、地址…','スポット・寺社・住所を検索…','Search places, temples, addresses…'],
+  search:['搜景点、寺社、地址…','スポット・寺社・住所を検索…','Search places or addresses…'],
   none:['没找到','見つかりません','No match'],
-  tabs:[['图层','步行路线','我的清单'],['表示','散策ルート','マイリスト'],['Layers','Walks','My list']],
-  cats:['显示类别','表示するカテゴリー','Show categories'], guideOnly:['只看有实拍导览的','写真ガイドありのみ','Only places with a photo guide'],
+  tabs:[['景点','步行路线','我的清单'],['スポット','散策ルート','マイリスト'],['Places','Walks','My list']],
+  guideOnly:['只看有实拍导览的','写真ガイドありのみ','Only places with a photo guide'],
   fav:['☆ 收藏','☆ 保存','☆ Save'], faved:['★ 已收藏','★ 保存済み','★ Saved'],
   report:['信息有误？告诉我们','情報の誤りを報告','Spotted an error? Tell us'],
   favEmpty:['还没有收藏。点地图上的景点，在卡片里点「☆ 收藏」。','まだありません。地図のスポットを開き「☆ 保存」を押してください。','Nothing saved yet. Open a place on the map and tap “☆ Save”.'],
@@ -173,7 +198,7 @@ const DATA = Promise.all([fetch('points.json').then(r => r.json()), fetch('route
 const map = new maplibregl.Map({
   container:'map', style:'vendor/style.json',
   bounds:[[139.672,35.636],[139.868,35.754]],
-  fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:290,right:50} : {top:40,bottom:110,left:10,right:10}},
+  fitBoundsOptions:{padding: innerWidth > 640 ? {top:20,bottom:20,left:330,right:50} : {top:40,bottom:110,left:10,right:10}},
   minZoom:9, maxZoom:19, attributionControl:{compact:true},
 });
 map.addControl(new maplibregl.NavigationControl({showCompass:false}), 'bottom-right');
@@ -190,7 +215,7 @@ geo._updateCamera = p => inTokyo(p.coords) ? geoCam(p) : toast(UI.locFar[lang]);
 geo._container.addEventListener('click', e => { if (geo._geolocateButton?.disabled) toast(UI.locDenied[lang]); });
 geo.on('error', e => toast(UI[e.code === 1 ? 'locDenied' : 'locFail'][lang]));
 map.touchZoomRotate.disableRotation(); map.dragRotate.disable();
-// 备用底图：OpenFreeMap 取不到（或 10 秒一块都没收到）就换成国土地理院淡色地图；标注字体放在本站
+// 备用底图：OpenFreeMap 取不到（10 秒没回应，或 25 秒一块都没收到）就换成国土地理院淡色地图；标注字体放在本站
 const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).href + '{fontstack}/{range}.pbf',
   sources:{gsi:{type:'raster', tiles:['https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png'], tileSize:256, minzoom:5, maxzoom:18,
     attribution:'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>'}},
@@ -198,11 +223,12 @@ const FALLBACK = {version:8, glyphs: new URL('vendor/fonts/', location.href).hre
 let mapReady = false, usedFallback = false;
 const useFallback = () => { if (mapReady || usedFallback) return; usedFallback = true; window.__basemap = 'gsi'; map.setStyle(FALLBACK, {diff:false}); };
 let gotTile = false;   // 收到过底图数据＝只是慢，不换备用
-map.on('data', e => { if (e.sourceId === 'openmaptiles' && e.tile && e.tile.state === 'loaded') gotTile = true; });
-const fbTimer = setTimeout(() => { if (!gotTile) useFallback(); }, 10000);
-map.on('load', () => { mapReady = true; clearTimeout(fbTimer); });
+let alive = false;   // 服务有回应
+map.on('data', e => { if (e.sourceId === 'openmaptiles' && e.sourceDataType === 'metadata') alive = true; if (e.sourceId === 'openmaptiles' && e.tile && e.tile.state === 'loaded') gotTile = true; });
+const fbTimer = setTimeout(() => { if (!alive && !gotTile) useFallback(); }, 10000), fbTimer2 = setTimeout(() => { if (!gotTile) useFallback(); }, 25000);
+map.on('load', () => { mapReady = true; clearTimeout(fbTimer); clearTimeout(fbTimer2); });
 let srcErr = 0;
-map.on('error', e => { if (!mapReady && !usedFallback && (!e.sourceId || !e.tile || ++srcErr >= 3)) { useFallback(); return; }
+map.on('error', e => { if (!mapReady && !usedFallback && !gotTile && (e.sourceId ? !e.tile || ++srcErr >= 3 : !alive)) { useFallback(); return; }
   const l = document.getElementById('loading'); if (l && !map.isStyleLoaded()) l.textContent = '底图加载失败，请刷新 / 地図を読み込めません / Map failed to load — please reload'; });
 
 function toast(s){ const t = document.getElementById('toast'); t.textContent = s; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 1800); }
@@ -212,41 +238,50 @@ function setLabelLanguage(){
 }
 function setFold(f){
   const pn = document.getElementById('panel'); pn.classList.toggle('folded', f);
-  const b = document.getElementById('fold'); b.textContent = f ? '▴' : '▾'; b.setAttribute('aria-expanded', String(!f));
+  const b = document.getElementById('fold'); b.setAttribute('aria-expanded', String(!f));
 }
 function drawPanel(){
-  document.getElementById('lang').value = lang;
+  document.querySelectorAll('#lang button').forEach(b => { b.classList.toggle('on', +b.dataset.l === lang); b.setAttribute('aria-pressed', String(+b.dataset.l === lang)); });
   document.getElementById('q').placeholder = UI.search[lang];
   document.querySelectorAll('#tabs button').forEach((b, i) => {
     b.textContent = UI.tabs[lang][i] + (b.dataset.tab === 'fav' && fav.length ? ` (${fav.length})` : '');
     b.classList.toggle('on', b.dataset.tab === tab);
   });
   for (const t of ['layers','routes','fav']) document.getElementById('tab-' + t).hidden = t !== tab;
-  const grey = {fill:'#eeeeee', edge:'#777777'};
-  document.getElementById('legend').innerHTML =
-    `<div class="row">${[1,2,3].map(t => `<span>${iconUrl('circle', t, grey, {1:18,2:16,3:15}[t])}${UI.tier[lang][t-1]}</span>`).join('')}</div>`;
-  document.getElementById('cats').innerHTML = `<div class="sub">${UI.cats[lang]}</div>` +
-    CATS.map(c => `<label><input type="checkbox" data-c="${c}" ${cats[c]?'checked':''}>${iconUrl('circle', 1, STYLE[c], 13)}${CAT_NAME[c][lang]}</label>`).join('') +
-    `<label><input type="checkbox" id="guideOnly" ${guideOnly?'checked':''}>${UI.guideOnly[lang]}</label>`;
-  document.getElementById('layers').innerHTML = Object.entries(GROUPS).map(([g,v]) =>
-    `<label><input type="checkbox" data-g="${g}" ${on[g]?'checked':''}>${iconUrl(v.shape, 3, STYLE[g], 13)}${v.t[lang]}</label>`).join('');
-  document.getElementById('hint').textContent = UI.hint[lang];
-  document.querySelectorAll('#layers input').forEach(el => el.onchange = () => setGroup(el.dataset.g, el.checked));
-  document.querySelectorAll('#cats input[data-c]').forEach(el => el.onchange = () => { cats[el.dataset.c] = el.checked; applyFilter(); });
-  document.getElementById('guideOnly').onchange = e => { guideOnly = e.target.checked; applyFilter(); };
+  drawFilters();
   drawRoutes(); drawFav();
 }
+// 分类面板：看什么（类别）→ 看多细（跟着缩放走）→ 街区小寺社；同一种东西用同一种按钮
+function drawFilters(){
+  const n = f => pts.filter(f).length || '', tile = (attr, isOn, icon, name, num) =>
+    `<button type="button" class="tile${isOn ? ' on' : ''}" ${attr} aria-pressed="${isOn}">${icon}<b>${name}</b><small>${num}</small></button>`;
+  const mainPt = p => p.g === 'main' || p.g === 'extra';
+  document.getElementById('cats').innerHTML = `<h2>${UI.secWhat[lang]}</h2><div class="tiles">` +
+    CATS.map(c => tile(`data-c="${c}" style="--c:${STYLE[c].fill};--e:${STYLE[c].edge}"`, cats[c], iconUrl('circle', 1, STYLE[c], 16), CAT_SHORT[c][lang], n(p => mainPt(p) && p.c === c && (!guideOnly || p.guide)))).join('') +
+    `</div><label class="sw"><span>${UI.guideOnly[lang]}</span><input type="checkbox" role="switch" id="guideOnly" ${guideOnly ? 'checked' : ''}><i></i></label>`;
+  const grey = {fill:'#d9dde2', edge:'#6f7780'};
+  document.getElementById('legend').innerHTML = `<h2>${UI.secDepth[lang]}</h2><div class="steps">` +
+    [1,2,3].map(t => `<button type="button" data-t="${t}">${iconUrl('circle', t, grey, {1:18,2:16,3:15}[t])}<b>${UI.tier[lang][t-1]}</b></button>`).join('') + `</div><p class="sub">${UI.depth[lang]}</p>`;
+  document.getElementById('layers').innerHTML = `<h2>${UI.secMore[lang]}</h2><div class="tiles two">` +
+    Object.entries(GROUPS).map(([g, v]) => tile(`data-g="${g}" style="--c:${STYLE[g].fill};--e:${STYLE[g].edge}"`, on[g], iconUrl(v.shape, 3, STYLE[g], 15), v.t[lang], n(p => p.g === g))).join('') + `</div><p class="sub">${UI.moreHint[lang]}</p>`;
+  document.querySelectorAll('#cats .tile').forEach(b => b.onclick = () => { cats[b.dataset.c] = !cats[b.dataset.c]; applyFilter(); drawFilters(); });
+  document.getElementById('guideOnly').onchange = e => { guideOnly = e.target.checked; applyFilter(); drawFilters(); };
+  document.querySelectorAll('#legend button').forEach(b => b.onclick = () => map.easeTo({zoom:{1:Math.min(map.getZoom(), 11.5), 2:13.4, 3:15.3}[b.dataset.t]}));
+  document.querySelectorAll('#layers .tile').forEach(b => b.onclick = () => { const g = b.dataset.g; setGroup(g, !on[g]); if (on[g] && map.getZoom() < TOGGLE_MIN_ZOOM) toast(UI.zoomIn[lang]); });
+  drawSteps();
+}
+function drawSteps(){ const L = LEVEL(map.getZoom()); document.querySelectorAll('#legend button').forEach(b => { b.classList.toggle('on', +b.dataset.t <= L); b.setAttribute('aria-pressed', String(+b.dataset.t <= L)); }); }
 function setGroup(g, v){
   on[g] = v;
   if (map.getLayer('pt-' + g)) map.setLayoutProperty('pt-' + g, 'visibility', v ? 'visible' : 'none');
-  const el = document.querySelector(`#layers input[data-g="${g}"]`); if (el) el.checked = v;
+  drawFilters();
 }
 function applyFilter(){
   const f = ['all', ['in', ['get','c'], ['literal', CATS.filter(c => cats[c])]]];
   if (guideOnly) f.push(['has', 'guide']);
   for (const t of [1,2,3]) if (map.getLayer('pt-main' + t)) map.setFilter('pt-main' + t, f);
 }
-function showLevel(){ document.getElementById('level').textContent = UI.level[lang][LEVEL(map.getZoom()) - 1]; }
+function showLevel(){ document.getElementById('level').textContent = UI.level[lang][LEVEL(map.getZoom()) - 1]; drawSteps(); }
 const guideUrl = p => p.guide ? `${GUIDE}?lang=${['zh','ja','en'][lang]}#place=${encodeURIComponent(p.guide)}` : '';
 const nm = p => p.n[lang];
 const sub = p => { const s = p.n[[1, 2, 1][lang]]; return s !== p.n[lang] ? s : ''; };
@@ -433,8 +468,9 @@ map.on('load', async () => {
   else if (k === 'fav') { const add = v.split(',').filter(x => keyIndex.has(x) && !fav.includes(x)); fav.push(...add); saveFav(); tab = 'fav'; drawPanel(); }
 });
 map.on('zoom', showLevel);
-document.getElementById('lang').onchange = e => {
-  lang = +e.target.value; document.documentElement.lang = ['zh-Hans','ja','en'][lang];
+document.getElementById('lang').onclick = e => {
+  if (!e.target.dataset.l) return;
+  lang = +e.target.dataset.l; document.documentElement.lang = ['zh-Hans','ja','en'][lang];
   drawPanel(); showLevel(); search(); if (map.isStyleLoaded()) setLabelLanguage();
   for (const [name, z] of [['main1',LABEL_ZOOM[1]],['main2',LABEL_ZOOM[2]],['main3',LABEL_ZOOM[3]],['temple',LABEL_ZOOM.toggle],['shrine',LABEL_ZOOM.toggle]])
     if (map.getLayer('pt-' + name)) map.setLayoutProperty('pt-' + name, 'text-field', labelField(z));
