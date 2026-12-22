@@ -118,7 +118,7 @@
 <a id="mk" href="#"></a>
 <script>
 const GUIDE = 'https://millennialdreamer.github.io/edo-ramble-guides/';
-const ISSUE = 'https://github.com/millennialdreamer/edo-ramble-guides/issues/new';
+const REPORT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdEX0-l6MpcDNqIn3BSJfwqVr3em8CmACmMmvV9XyDleYH7Gw/viewform';
 const TOGGLE_MIN_ZOOM = 14;   // 寺院/神社：勾选后放大到这一级才出现，不勾选永远不显示
 // 渐显：低一级的点随放大从全透明过渡到完全显示 [开始出现, 完全显示]
 // 手机屏幕小、初始缩得更远，所以出现得更早：大约放大一次见推荐，三次见顺路
@@ -304,9 +304,8 @@ const guideUrl = p => p.guide ? `${GUIDE}?lang=${['zh','ja','en'][lang]}#place=$
 const nm = p => p.n[lang];
 const sub = p => { const s = p.n[[1, 2, 1][lang]]; return s !== p.n[lang] ? s : ''; };
 function issueUrl(p){
-  const t = `[${['纠错','誤り報告','Correction'][lang]}] ${p.n[1]}${p.guide ? ' (' + p.guide + ')' : ''}`;
-  const b = `${p.n.join(' / ')}\n${p.p.join(',')}\n${p.a || ''}\n\n${['哪里不对？正确的是什么？（可附出处链接）','どこが違いますか？正しい情報は？（出典リンクがあれば）','What is wrong, and what is correct? (a source link helps)'][lang]}\n`;
-  return `${ISSUE}?title=${encodeURIComponent(t)}&body=${encodeURIComponent(b)}`;
+  const place = `${p.n[1]}${p.n[lang] !== p.n[1] ? ' / ' + p.n[lang] : ''} (${p.guide || p.p.join(',')})`;
+  return `${REPORT_FORM}?` + new URLSearchParams({usp:'pp_url', hl:['zh-CN','ja','en'][lang], 'entry.1764718534':place});
 }
 // 迷你卡片：有导览的点带首图小图，点卡片（或再点一次同一个图标）进导览首页
 function cardHtml(p){
